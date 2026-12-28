@@ -1,0 +1,1 @@
+{"artifacts":["environment/app","environment/fixtures/seed_data.py","environment/db/schema.sql"],"milestone":"M1","status":"complete","verify_command":"python3 -m unittest discover -s tests -v (must fail on baseline)"}

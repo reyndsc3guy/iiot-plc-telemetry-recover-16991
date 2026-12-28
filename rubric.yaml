@@ -1,0 +1,18 @@
+rubric:
+  total_points: 100
+  criteria:
+    - id: reorder_watermark
+      points: 20
+      check: Out-of-order frames inside and beyond the 5s watermark are reordered by (plc_id, seq_no) and never dropped.
+    - id: poison_isolation
+      points: 20
+      check: Corrupt frames are quarantined to dead letter with exact diagnostic codes while healthy frames advance.
+    - id: idempotent_replay
+      points: 25
+      check: Checkpoint replay inserts zero duplicates, aggregates stay stable, rollback restores frames and aggregates together.
+    - id: alarm_index_boundaries
+      points: 15
+      check: Alarm history queries are inclusive at both bounds, deduplicated, sorted and isolated per PLC, threshold equality raises.
+    - id: conservation_and_parity
+      points: 20
+      check: Frame conservation holds on every batch and the 8000 frame seeded fixture matches expected counts and aggregates in under 20 seconds.

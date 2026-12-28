@@ -1,0 +1,13 @@
+blocking_criteria:
+  - id: conservation_broken
+    rule: Any batch where accepted + dead_lettered + duplicates differs from the input total blocks delivery.
+  - id: valid_frame_dropped
+    rule: Dropping any valid frame for arriving out of order or late blocks delivery.
+  - id: poison_stalls_batch
+    rule: A corrupt frame aborting or truncating the batch instead of dead letter isolation blocks delivery.
+  - id: replay_duplicates
+    rule: Replaying a checkpoint window changing stored totals or aggregates blocks delivery.
+  - id: boundary_exclusion
+    rule: Excluding alarms on a query edge or readings exactly at threshold blocks delivery.
+  - id: license_or_privacy_violation
+    rule: Any copyleft dependency, real personal data, credential or secret in the repository blocks delivery.

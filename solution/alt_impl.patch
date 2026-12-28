@@ -1,0 +1,235 @@
+--- a/environment/app/ingestor.py
++++ b/environment/app/ingestor.py
+@@ -1,15 +1,15 @@
+-"""Batch ingestor for PLC telemetry frames.
++"""Batch ingestor, alternate repair.
+ 
+-Known fault modes in this baseline, documented for the recovery task:
+-frames that arrive out of order are dropped once a larger sequence
+-number has been seen for the same PLC, and one poison frame aborts the
+-whole batch. Both break the frame conservation invariant
+-accepted + dead_lettered + duplicates == input_total.
++This variant collects the healthy frames of a batch into a plain list
++and sorts once at the end instead of maintaining a heap. Dedupe uses a
++set of (plc_id, seq_no) keys. Poison frames are quarantined with
++their diagnostic code, late frames are counted against the watermark
++but never dropped, and conservation holds exactly per batch.
+ """
+ 
+ from dataclasses import dataclass
+ 
+-from frame_parser import parse_frame
++from frame_parser import FrameError, parse_frame
+ 
+ 
+ @dataclass
+@@ -25,23 +25,42 @@
+ 
+ 
+ class Ingestor:
+-    """Arrival-order ingestor with a per-PLC high water mark."""
++    """Sort-at-end batch ingestor with set based dedupe."""
+ 
+     def __init__(self, watermark_seconds=5.0):
+         if watermark_seconds < 0:
+             raise ValueError("watermark_seconds must be >= 0")
+         self.watermark_seconds = float(watermark_seconds)
+-        self._max_seq = {}
++        self._seen_keys = set()
++        self._max_ts = None
+ 
+     def ingest_batch(self, frames):
+-        accepted = []
++        healthy = []
+         dead_letter = []
+         duplicates = 0
++        late_accepted = 0
++        batch_max_ts = self._max_ts
+         for raw in frames:
+-            frame = parse_frame(raw)
+-            seen_max = self._max_seq.get(frame.plc_id, -1)
+-            if frame.seq_no < seen_max:
++            try:
++                frame = parse_frame(raw)
++            except FrameError as exc:
++                dead_letter.append(
++                    {"frame": raw, "code": exc.code, "detail": exc.detail}
++                )
+                 continue
+-            self._max_seq[frame.plc_id] = frame.seq_no
+-            accepted.append(frame)
+-        return IngestResult(accepted, dead_letter, duplicates, 0)
++            key = (frame.plc_id, frame.seq_no)
++            if key in self._seen_keys:
++                duplicates += 1
++                continue
++            if (
++                batch_max_ts is not None
++                and frame.ts < batch_max_ts - self.watermark_seconds
++            ):
++                late_accepted += 1
++            if batch_max_ts is None or frame.ts > batch_max_ts:
++                batch_max_ts = frame.ts
++            self._seen_keys.add(key)
++            healthy.append(frame)
++        healthy.sort(key=lambda item: (item.plc_id, item.seq_no))
++        self._max_ts = batch_max_ts
++        return IngestResult(healthy, dead_letter, duplicates, late_accepted)
+--- a/environment/app/checkpoint_repo.py
++++ b/environment/app/checkpoint_repo.py
+@@ -1,56 +1,69 @@
+-"""Checkpoint store for ingested frames.
++"""Checkpoint store, alternate repair.
+ 
+-Known fault mode in this baseline: frames are kept in an append-only
+-list with no unique (plc_id, seq_no) key, so replaying a checkpoint
+-window after a crash appends the same frames again and every aggregate
+-counter doubles. Rollback restores the frame list but not the
+-aggregates, so a rolled back store still reports inflated totals.
++Frames are kept in an append list guarded by a seen-key set, and
++aggregates are recomputed from the stored frames on every read. That
++trades read cost for a simpler invariant: there is no running counter
++that can drift from the stored data, replay inserts nothing twice,
++and rollback only has to restore the list and the key set together.
+ """
+ 
+ 
+ class CheckpointRepo:
+-    """Append-only frame store with running aggregates."""
++    """Seen-set guarded list store with derived aggregates."""
+ 
+     def __init__(self):
+         self._frames = []
+-        self._agg = {}
++        self._seen_keys = set()
+         self._snapshots = {}
+ 
+     def upsert_frames(self, frames):
+         inserted = 0
+         duplicates = 0
+         for frame in frames:
++            key = (frame.plc_id, frame.seq_no)
++            if key in self._seen_keys:
++                duplicates += 1
++                continue
++            self._seen_keys.add(key)
+             self._frames.append(frame)
+             inserted += 1
+-            agg = self._agg.setdefault(
++        return inserted, duplicates
++
++    def replay(self, frames):
++        return self.upsert_frames(frames)
++
++    def commit_checkpoint(self, name):
++        self._snapshots[name] = (list(self._frames), set(self._seen_keys))
++        return name
++
++    def rollback(self, name):
++        if name not in self._snapshots:
++            raise KeyError("unknown checkpoint: %s" % name)
++        frames, seen_keys = self._snapshots[name]
++        self._frames = list(frames)
++        self._seen_keys = set(seen_keys)
++
++    def _derive(self):
++        aggregates = {}
++        for frame in self._frames:
++            agg = aggregates.setdefault(
+                 frame.plc_id, {"count": 0, "sum_value": 0.0, "max_seq": -1}
+             )
+             agg["count"] += 1
+             agg["sum_value"] += frame.value
+             if frame.seq_no > agg["max_seq"]:
+                 agg["max_seq"] = frame.seq_no
+-        return inserted, duplicates
+-
+-    def replay(self, frames):
+-        return self.upsert_frames(frames)
+-
+-    def commit_checkpoint(self, name):
+-        self._snapshots[name] = list(self._frames)
+-        return name
+-
+-    def rollback(self, name):
+-        if name not in self._snapshots:
+-            raise KeyError("unknown checkpoint: %s" % name)
+-        self._frames = list(self._snapshots[name])
++        return aggregates
+ 
+     def aggregate(self, plc_id):
+-        agg = self._agg.get(plc_id)
++        agg = self._derive().get(plc_id)
+         if agg is None:
+             return {"count": 0, "sum_value": 0.0, "max_seq": -1}
+         return dict(agg)
+ 
+     def aggregates(self):
+-        return {plc: dict(self._agg[plc]) for plc in sorted(self._agg)}
++        derived = self._derive()
++        return {plc: dict(derived[plc]) for plc in sorted(derived)}
+ 
+     def total_count(self):
+         return len(self._frames)
+--- a/environment/app/alarm_engine.py
++++ b/environment/app/alarm_engine.py
+@@ -1,37 +1,42 @@
+-"""Alarm history for PLC threshold breaches.
++"""Alarm history, alternate repair.
+ 
+-Known fault mode in this baseline: history queries scan every alarm,
+-use exclusive time bounds so alarms exactly on the window edge vanish,
+-and return duplicates in arrival order. On a busy gateway that scan
+-also holds the history lock long enough to stall ingestion.
++Alarms are appended to a per-PLC list with a dedupe set, and queries
++filter the single PLC list with inclusive bounds, then sort. That is
++still an indexed access pattern by PLC, avoids the global scan, and
++keeps edge alarms. Threshold comparison is inclusive.
+ """
+ 
+ 
+ class AlarmEngine:
+-    """Flat alarm list with full-scan history queries."""
++    """Dict-of-lists alarm index with filter and sort queries."""
+ 
+     def __init__(self):
+-        self._alarms = []
++        self._by_plc = {}
++        self._keys = set()
+ 
+     def add_alarm(self, plc_id, ts, code, severity="high"):
+-        self._alarms.append(
++        key = (plc_id, float(ts), code)
++        if key in self._keys:
++            return False
++        self._keys.add(key)
++        self._by_plc.setdefault(plc_id, []).append(
+             {"plc_id": plc_id, "ts": float(ts), "code": code, "severity": severity}
+         )
+         return True
+ 
+     def query(self, plc_id, start, end):
+-        results = []
+-        for alarm in self._alarms:
+-            if alarm["plc_id"] != plc_id:
+-                continue
+-            if start < alarm["ts"] < end:
+-                results.append(dict(alarm))
+-        return results
++        rows = [
++            dict(alarm)
++            for alarm in self._by_plc.get(plc_id, [])
++            if float(start) <= alarm["ts"] <= float(end)
++        ]
++        rows.sort(key=lambda alarm: (alarm["ts"], alarm["code"]))
++        return rows
+ 
+     def raise_if_breach(self, plc_id, ts, value, threshold, code="THRESHOLD"):
+-        if value > threshold:
++        if value >= threshold:
+             return self.add_alarm(plc_id, ts, code)
+         return False
+ 
+     def total_count(self):
+-        return len(self._alarms)
++        return len(self._keys)

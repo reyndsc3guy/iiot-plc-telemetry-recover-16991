@@ -1,0 +1,1 @@
+{"artifacts":["environment/app/checkpoint_repo.py","environment/app/recovery_cli.py"],"milestone":"M3","status":"complete","verify_command":"python3 -m unittest discover -s tests -p test_outputs.py -k TestCheckpoint"}

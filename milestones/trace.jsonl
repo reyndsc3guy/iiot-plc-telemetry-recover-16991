@@ -1,0 +1,4 @@
+{"action": "baseline reorder class must fail", "duration_ms": 102, "milestone": "M1", "result": "exit_code=1", "timestamp": "2026-12-28T17:44:59.069313+00:00", "tokens_or_steps": 3}
+{"action": "apply reference repair", "duration_ms": 2, "milestone": "M2", "result": "exit_code=0", "timestamp": "2026-12-28T17:44:59.071744+00:00", "tokens_or_steps": 2}
+{"action": "checkpoint class after repair", "duration_ms": 90, "milestone": "M3", "result": "exit_code=0", "timestamp": "2026-12-28T17:44:59.162691+00:00", "tokens_or_steps": 4}
+{"action": "seeded harness parity in sandbox", "duration_ms": 236, "milestone": "M4", "result": "parity_ok=true", "timestamp": "2026-12-28T17:44:59.399225+00:00", "tokens_or_steps": 5}

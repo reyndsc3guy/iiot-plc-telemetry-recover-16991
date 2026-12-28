@@ -1,0 +1,1 @@
+{"artifacts":["environment/app/ingestor.py","environment/app/frame_parser.py"],"milestone":"M2","status":"complete","verify_command":"python3 -m unittest discover -s tests -p test_outputs.py -k TestReorder"}

@@ -1,0 +1,14 @@
+compliance scan over 43 repository text files
+excluded generated outputs and scanner itself: audit/SHA256SUMS, audit/alt_impl_result.txt, audit/compliance_scan.txt, audit/milestones_report.json, audit/model_trial_log.jsonl, audit/model_trial_report.md, audit/mutation_report.json, audit/negative_controls.txt, audit/nop_result.txt, audit/oracle_result.txt, audit/run_compliance.py, audit/spdx_inventory.json
+banned_dash: 0 hits
+bold_label_bullet: 0 hits
+copyleft_license_name: 0 hits
+credential_assignment: 0 hits
+email_address: 0 hits
+phone_number: 0 hits
+private_key_header: 0 hits
+spaced_double_hyphen: 0 hits
+unicode_bullet_or_arrow: 0 hits
+banned_packages_in_requirements: 0
+pinned_versions_match_spdx_inventory: true
+total_hits: 0

@@ -1,0 +1,28 @@
+name = "iiot-plc-telemetry-recover-16991"
+version = "1.0.0"
+category = "fault-diagnosis-and-recovery"
+domain = "industrial-iot"
+difficulty = "hard"
+seed = 716991
+plc_count = 32
+frame_count = 8000
+
+[environment]
+type = "docker-compose"
+services = ["app", "db"]
+app_image = "python:3.12-slim"
+db_image = "postgres:16-alpine"
+network = "offline"
+max_vcpu = 2
+max_memory_gb = 1.5
+
+[agent]
+timeout_sec = 14400
+workspace = "/srv"
+
+[verifier]
+command = "python3 -m unittest discover -s tests -v"
+timeout_sec = 300
+
+[solution]
+command = "bash solution/solve.sh"

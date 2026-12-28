@@ -1,0 +1,322 @@
+stage: nop baseline
+patch: none
+expectation: suite must fail
+test_deterministic_rerun (test_anti_cheat.TestAntiCheat.test_deterministic_rerun) ... ok
+test_no_hardcoded_answer_file_reads (test_anti_cheat.TestAntiCheat.test_no_hardcoded_answer_file_reads) ... ok
+test_no_network_or_process_escape_hatches (test_anti_cheat.TestAntiCheat.test_no_network_or_process_escape_hatches) ... ok
+test_no_references_to_grading_paths (test_anti_cheat.TestAntiCheat.test_no_references_to_grading_paths) ... ok
+test_seed_generation_is_deterministic (test_anti_cheat.TestAntiCheat.test_seed_generation_is_deterministic) ... ok
+test_duplicate_alarm_deduplicated (test_outputs.TestAlarm.test_duplicate_alarm_deduplicated) ... FAIL
+test_query_bounds_inclusive_and_sorted (test_outputs.TestAlarm.test_query_bounds_inclusive_and_sorted) ... FAIL
+test_query_exact_edge_single_point (test_outputs.TestAlarm.test_query_exact_edge_single_point) ... FAIL
+test_query_isolates_plc (test_outputs.TestAlarm.test_query_isolates_plc) ... ok
+test_threshold_equality_raises_alarm (test_outputs.TestAlarm.test_threshold_equality_raises_alarm) ... FAIL
+test_aggregate_values (test_outputs.TestCheckpoint.test_aggregate_values) ... ok
+test_replay_after_rollback_reinserts (test_outputs.TestCheckpoint.test_replay_after_rollback_reinserts) ... FAIL
+test_replay_is_idempotent (test_outputs.TestCheckpoint.test_replay_is_idempotent) ... FAIL
+test_rollback_restores_frames_and_aggregates (test_outputs.TestCheckpoint.test_rollback_restores_frames_and_aggregates) ... FAIL
+test_rollback_unknown_checkpoint_raises (test_outputs.TestCheckpoint.test_rollback_unknown_checkpoint_raises) ... ok
+test_unknown_plc_aggregate_is_zero (test_outputs.TestCheckpoint.test_unknown_plc_aggregate_is_zero) ... ok
+test_missing_field_code (test_outputs.TestParserBoundaries.test_missing_field_code) ... ok
+test_negative_seq_rejected (test_outputs.TestParserBoundaries.test_negative_seq_rejected) ... ok
+test_register_bounds_inclusive (test_outputs.TestParserBoundaries.test_register_bounds_inclusive) ... ok
+test_value_bounds_inclusive (test_outputs.TestParserBoundaries.test_value_bounds_inclusive) ... ok
+test_all_poison_batch (test_outputs.TestPoison.test_all_poison_batch) ... ERROR
+test_diagnostic_codes_for_each_fault (test_outputs.TestPoison.test_diagnostic_codes_for_each_fault) ... ERROR
+test_poison_frame_quarantined_batch_continues (test_outputs.TestPoison.test_poison_frame_quarantined_batch_continues) ... ERROR
+test_poison_repeat_is_dead_lettered_again_not_duplicate (test_outputs.TestPoison.test_poison_repeat_is_dead_lettered_again_not_duplicate) ... ERROR
+test_double_replay_zero_duplicates_stored (test_outputs.TestRecoverySeed.test_double_replay_zero_duplicates_stored) ... ERROR
+test_recovery_under_twenty_seconds (test_outputs.TestRecoverySeed.test_recovery_under_twenty_seconds) ... ERROR
+test_seed_dead_letter_codes_match_expected (test_outputs.TestRecoverySeed.test_seed_dead_letter_codes_match_expected) ... ERROR
+test_seed_parity_and_conservation (test_outputs.TestRecoverySeed.test_seed_parity_and_conservation) ... ERROR
+test_default_watermark_is_five_seconds (test_outputs.TestReorder.test_default_watermark_is_five_seconds) ... FAIL
+test_duplicate_across_batches_counted (test_outputs.TestReorder.test_duplicate_across_batches_counted) ... FAIL
+test_duplicate_within_batch_counted_once (test_outputs.TestReorder.test_duplicate_within_batch_counted_once) ... FAIL
+test_empty_batch (test_outputs.TestReorder.test_empty_batch) ... ok
+test_frame_older_than_watermark_is_late_but_accepted (test_outputs.TestReorder.test_frame_older_than_watermark_is_late_but_accepted) ... FAIL
+test_multi_plc_ordering_grouped_by_plc_then_seq (test_outputs.TestReorder.test_multi_plc_ordering_grouped_by_plc_then_seq) ... FAIL
+test_out_of_order_frames_are_reordered_not_dropped (test_outputs.TestReorder.test_out_of_order_frames_are_reordered_not_dropped) ... FAIL
+test_watermark_edge_frame_is_not_late (test_outputs.TestReorder.test_watermark_edge_frame_is_not_late) ... FAIL
+
+======================================================================
+ERROR: test_all_poison_batch (test_outputs.TestPoison.test_all_poison_batch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 122, in test_all_poison_batch
+    result = Ingestor().ingest_batch(frames)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/ingestor.py", line 41, in ingest_batch
+    frame = parse_frame(raw)
+            ^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/frame_parser.py", line 91, in parse_frame
+    raise FrameError(
+frame_parser.FrameError: crc 3001 != expected 20963
+
+======================================================================
+ERROR: test_diagnostic_codes_for_each_fault (test_outputs.TestPoison.test_diagnostic_codes_for_each_fault)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 134, in test_diagnostic_codes_for_each_fault
+    result = Ingestor().ingest_batch(frames)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/ingestor.py", line 41, in ingest_batch
+    frame = parse_frame(raw)
+            ^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/frame_parser.py", line 91, in parse_frame
+    raise FrameError(
+frame_parser.FrameError: crc 3001 != expected 20963
+
+======================================================================
+ERROR: test_poison_frame_quarantined_batch_continues (test_outputs.TestPoison.test_poison_frame_quarantined_batch_continues)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 114, in test_poison_frame_quarantined_batch_continues
+    result = Ingestor().ingest_batch(frames)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/ingestor.py", line 41, in ingest_batch
+    frame = parse_frame(raw)
+            ^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/frame_parser.py", line 91, in parse_frame
+    raise FrameError(
+frame_parser.FrameError: crc 18390 != expected 7564
+
+======================================================================
+ERROR: test_poison_repeat_is_dead_lettered_again_not_duplicate (test_outputs.TestPoison.test_poison_repeat_is_dead_lettered_again_not_duplicate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 144, in test_poison_repeat_is_dead_lettered_again_not_duplicate
+    result = Ingestor().ingest_batch([frame, dict(frame)])
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/ingestor.py", line 41, in ingest_batch
+    frame = parse_frame(raw)
+            ^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/frame_parser.py", line 91, in parse_frame
+    raise FrameError(
+frame_parser.FrameError: crc 57910 != expected 47212
+
+======================================================================
+ERROR: test_double_replay_zero_duplicates_stored (test_outputs.TestRecoverySeed.test_double_replay_zero_duplicates_stored)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 308, in test_double_replay_zero_duplicates_stored
+    first = replay_log(frames, ingestor=ingestor, repo=repo)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/recovery_cli.py", line 22, in replay_log
+    result = ing.ingest_batch(frames)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/ingestor.py", line 41, in ingest_batch
+    frame = parse_frame(raw)
+            ^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/frame_parser.py", line 86, in parse_frame
+    raise FrameError(
+frame_parser.FrameError: value 99999.0 outside [-1000.0, 1000.0]
+
+======================================================================
+ERROR: test_recovery_under_twenty_seconds (test_outputs.TestRecoverySeed.test_recovery_under_twenty_seconds)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 320, in test_recovery_under_twenty_seconds
+    metrics = replay_log(frames)
+              ^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/recovery_cli.py", line 22, in replay_log
+    result = ing.ingest_batch(frames)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/ingestor.py", line 41, in ingest_batch
+    frame = parse_frame(raw)
+            ^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/frame_parser.py", line 86, in parse_frame
+    raise FrameError(
+frame_parser.FrameError: value 99999.0 outside [-1000.0, 1000.0]
+
+======================================================================
+ERROR: test_seed_dead_letter_codes_match_expected (test_outputs.TestRecoverySeed.test_seed_dead_letter_codes_match_expected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 297, in test_seed_dead_letter_codes_match_expected
+    result = Ingestor().ingest_batch(frames)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/ingestor.py", line 41, in ingest_batch
+    frame = parse_frame(raw)
+            ^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/frame_parser.py", line 86, in parse_frame
+    raise FrameError(
+frame_parser.FrameError: value 99999.0 outside [-1000.0, 1000.0]
+
+======================================================================
+ERROR: test_seed_parity_and_conservation (test_outputs.TestRecoverySeed.test_seed_parity_and_conservation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 283, in test_seed_parity_and_conservation
+    metrics = replay_log(frames)
+              ^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/recovery_cli.py", line 22, in replay_log
+    result = ing.ingest_batch(frames)
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/ingestor.py", line 41, in ingest_batch
+    frame = parse_frame(raw)
+            ^^^^^^^^^^^^^^^^
+  File "/tmp/tmp.NMXYzz6jB0/environment/app/frame_parser.py", line 86, in parse_frame
+    raise FrameError(
+frame_parser.FrameError: value 99999.0 outside [-1000.0, 1000.0]
+
+======================================================================
+FAIL: test_duplicate_alarm_deduplicated (test_outputs.TestAlarm.test_duplicate_alarm_deduplicated)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 268, in test_duplicate_alarm_deduplicated
+    self.assertFalse(engine.add_alarm("PLC-00", 10.0, "A"))
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_query_bounds_inclusive_and_sorted (test_outputs.TestAlarm.test_query_bounds_inclusive_and_sorted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 248, in test_query_bounds_inclusive_and_sorted
+    self.assertEqual(
+AssertionError: Lists differ: [(20.0, 'C'), (20.0, 'A')] != [(10.0, 'A'), (20.0, 'A'), (20.0, 'C'), (30.0, 'B')]
+
+First differing element 0:
+(20.0, 'C')
+(10.0, 'A')
+
+Second list contains 2 additional elements.
+First extra element 2:
+(20.0, 'C')
+
+- [(20.0, 'C'), (20.0, 'A')]
++ [(10.0, 'A'), (20.0, 'A'), (20.0, 'C'), (30.0, 'B')]
+
+======================================================================
+FAIL: test_query_exact_edge_single_point (test_outputs.TestAlarm.test_query_exact_edge_single_point)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 256, in test_query_exact_edge_single_point
+    self.assertEqual(len(rows), 2)
+AssertionError: 0 != 2
+
+======================================================================
+FAIL: test_threshold_equality_raises_alarm (test_outputs.TestAlarm.test_threshold_equality_raises_alarm)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 273, in test_threshold_equality_raises_alarm
+    self.assertTrue(engine.raise_if_breach("PLC-00", 10.0, 90.0, 90.0))
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_replay_after_rollback_reinserts (test_outputs.TestCheckpoint.test_replay_after_rollback_reinserts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 233, in test_replay_after_rollback_reinserts
+    self.assertEqual((inserted, duplicates), (0, 3))
+AssertionError: Tuples differ: (3, 0) != (0, 3)
+
+First differing element 0:
+3
+0
+
+- (3, 0)
++ (0, 3)
+
+======================================================================
+FAIL: test_replay_is_idempotent (test_outputs.TestCheckpoint.test_replay_is_idempotent)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 193, in test_replay_is_idempotent
+    self.assertEqual((inserted, duplicates), (0, 5))
+AssertionError: Tuples differ: (5, 0) != (0, 5)
+
+First differing element 0:
+5
+0
+
+- (5, 0)
++ (0, 5)
+
+======================================================================
+FAIL: test_rollback_restores_frames_and_aggregates (test_outputs.TestCheckpoint.test_rollback_restores_frames_and_aggregates)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 218, in test_rollback_restores_frames_and_aggregates
+    self.assertEqual(agg["count"], 3)
+AssertionError: 5 != 3
+
+======================================================================
+FAIL: test_default_watermark_is_five_seconds (test_outputs.TestReorder.test_default_watermark_is_five_seconds)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 87, in test_default_watermark_is_five_seconds
+    self.assertEqual(len(result.accepted), 2)
+AssertionError: 1 != 2
+
+======================================================================
+FAIL: test_duplicate_across_batches_counted (test_outputs.TestReorder.test_duplicate_across_batches_counted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 100, in test_duplicate_across_batches_counted
+    self.assertEqual(len(result.accepted), 1)
+AssertionError: 2 != 1
+
+======================================================================
+FAIL: test_duplicate_within_batch_counted_once (test_outputs.TestReorder.test_duplicate_within_batch_counted_once)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 92, in test_duplicate_within_batch_counted_once
+    self.assertEqual(len(result.accepted), 2)
+AssertionError: 3 != 2
+
+======================================================================
+FAIL: test_frame_older_than_watermark_is_late_but_accepted (test_outputs.TestReorder.test_frame_older_than_watermark_is_late_but_accepted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 80, in test_frame_older_than_watermark_is_late_but_accepted
+    self.assertEqual(len(result.accepted), 2)
+AssertionError: 1 != 2
+
+======================================================================
+FAIL: test_multi_plc_ordering_grouped_by_plc_then_seq (test_outputs.TestReorder.test_multi_plc_ordering_grouped_by_plc_then_seq)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 66, in test_multi_plc_ordering_grouped_by_plc_then_seq
+    self.assertEqual(keys, sorted(keys))
+AssertionError: Lists differ: [('PLC-01', 1), ('PLC-00', 2)] != [('PLC-00', 2), ('PLC-01', 1)]
+
+First differing element 0:
+('PLC-01', 1)
+('PLC-00', 2)
+
+- [('PLC-01', 1), ('PLC-00', 2)]
++ [('PLC-00', 2), ('PLC-01', 1)]
+
+======================================================================
+FAIL: test_out_of_order_frames_are_reordered_not_dropped (test_outputs.TestReorder.test_out_of_order_frames_are_reordered_not_dropped)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 53, in test_out_of_order_frames_are_reordered_not_dropped
+    self.assertEqual([f.seq_no for f in result.accepted], [0, 1, 2, 3, 4])
+AssertionError: Lists differ: [3, 4] != [0, 1, 2, 3, 4]
+
+First differing element 0:
+3
+0
+
+Second list contains 3 additional elements.
+First extra element 2:
+2
+
+- [3, 4]
++ [0, 1, 2, 3, 4]
+
+======================================================================
+FAIL: test_watermark_edge_frame_is_not_late (test_outputs.TestReorder.test_watermark_edge_frame_is_not_late)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/tmp.NMXYzz6jB0/tests/test_outputs.py", line 73, in test_watermark_edge_frame_is_not_late
+    self.assertEqual(len(result.accepted), 2)
+AssertionError: 1 != 2
+
+----------------------------------------------------------------------
+Ran 36 tests in 0.289s
+
+FAILED (failures=14, errors=8)
+suite_exit_code: 1
+verdict: ok

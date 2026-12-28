@@ -1,0 +1,219 @@
+{
+  "kill_rate": 1.0,
+  "killed": 30,
+  "mutants": [
+    {
+      "duration_ms": 595,
+      "exit_code": 1,
+      "file": "environment/app/frame_parser.py",
+      "killed": true,
+      "name": "register_max_lowered"
+    },
+    {
+      "duration_ms": 615,
+      "exit_code": 1,
+      "file": "environment/app/frame_parser.py",
+      "killed": true,
+      "name": "register_min_raised"
+    },
+    {
+      "duration_ms": 599,
+      "exit_code": 1,
+      "file": "environment/app/frame_parser.py",
+      "killed": true,
+      "name": "value_max_lowered"
+    },
+    {
+      "duration_ms": 612,
+      "exit_code": 1,
+      "file": "environment/app/frame_parser.py",
+      "killed": true,
+      "name": "value_min_raised"
+    },
+    {
+      "duration_ms": 563,
+      "exit_code": 1,
+      "file": "environment/app/frame_parser.py",
+      "killed": true,
+      "name": "crc_mask_narrowed"
+    },
+    {
+      "duration_ms": 650,
+      "exit_code": 1,
+      "file": "environment/app/frame_parser.py",
+      "killed": true,
+      "name": "missing_field_code_swapped"
+    },
+    {
+      "duration_ms": 639,
+      "exit_code": 1,
+      "file": "environment/app/frame_parser.py",
+      "killed": true,
+      "name": "negative_seq_allowed"
+    },
+    {
+      "duration_ms": 610,
+      "exit_code": 1,
+      "file": "environment/app/ingestor.py",
+      "killed": true,
+      "name": "watermark_edge_exclusive"
+    },
+    {
+      "duration_ms": 611,
+      "exit_code": 1,
+      "file": "environment/app/ingestor.py",
+      "killed": true,
+      "name": "duplicate_count_frozen"
+    },
+    {
+      "duration_ms": 626,
+      "exit_code": 1,
+      "file": "environment/app/ingestor.py",
+      "killed": true,
+      "name": "dead_letter_code_erased"
+    },
+    {
+      "duration_ms": 623,
+      "exit_code": 1,
+      "file": "environment/app/ingestor.py",
+      "killed": true,
+      "name": "ingestor_dedupe_disabled"
+    },
+    {
+      "duration_ms": 630,
+      "exit_code": 1,
+      "file": "environment/app/ingestor.py",
+      "killed": true,
+      "name": "reorder_descending"
+    },
+    {
+      "duration_ms": 605,
+      "exit_code": 1,
+      "file": "environment/app/ingestor.py",
+      "killed": true,
+      "name": "default_watermark_zero"
+    },
+    {
+      "duration_ms": 650,
+      "exit_code": 1,
+      "file": "environment/app/ingestor.py",
+      "killed": true,
+      "name": "late_count_frozen"
+    },
+    {
+      "duration_ms": 617,
+      "exit_code": 1,
+      "file": "environment/app/checkpoint_repo.py",
+      "killed": true,
+      "name": "repo_dedupe_disabled"
+    },
+    {
+      "duration_ms": 640,
+      "exit_code": 1,
+      "file": "environment/app/checkpoint_repo.py",
+      "killed": true,
+      "name": "aggregate_count_doubled"
+    },
+    {
+      "duration_ms": 628,
+      "exit_code": 1,
+      "file": "environment/app/checkpoint_repo.py",
+      "killed": true,
+      "name": "aggregate_sum_subtracted"
+    },
+    {
+      "duration_ms": 701,
+      "exit_code": 1,
+      "file": "environment/app/checkpoint_repo.py",
+      "killed": true,
+      "name": "max_seq_inverted"
+    },
+    {
+      "duration_ms": 629,
+      "exit_code": 1,
+      "file": "environment/app/checkpoint_repo.py",
+      "killed": true,
+      "name": "rollback_aggregates_kept"
+    },
+    {
+      "duration_ms": 608,
+      "exit_code": 1,
+      "file": "environment/app/checkpoint_repo.py",
+      "killed": true,
+      "name": "repo_duplicate_count_frozen"
+    },
+    {
+      "duration_ms": 601,
+      "exit_code": 1,
+      "file": "environment/app/checkpoint_repo.py",
+      "killed": true,
+      "name": "unknown_plc_count_one"
+    },
+    {
+      "duration_ms": 622,
+      "exit_code": 1,
+      "file": "environment/app/alarm_engine.py",
+      "killed": true,
+      "name": "alarm_start_shifted"
+    },
+    {
+      "duration_ms": 607,
+      "exit_code": 1,
+      "file": "environment/app/alarm_engine.py",
+      "killed": true,
+      "name": "alarm_end_shifted"
+    },
+    {
+      "duration_ms": 587,
+      "exit_code": 1,
+      "file": "environment/app/alarm_engine.py",
+      "killed": true,
+      "name": "threshold_equality_ignored"
+    },
+    {
+      "duration_ms": 604,
+      "exit_code": 1,
+      "file": "environment/app/alarm_engine.py",
+      "killed": true,
+      "name": "alarm_dedupe_disabled"
+    },
+    {
+      "duration_ms": 604,
+      "exit_code": 1,
+      "file": "environment/app/alarm_engine.py",
+      "killed": true,
+      "name": "alarm_index_unsorted"
+    },
+    {
+      "duration_ms": 614,
+      "exit_code": 1,
+      "file": "environment/app/alarm_engine.py",
+      "killed": true,
+      "name": "alarm_plc_isolation_broken"
+    },
+    {
+      "duration_ms": 658,
+      "exit_code": 1,
+      "file": "environment/app/recovery_cli.py",
+      "killed": true,
+      "name": "conservation_inverted"
+    },
+    {
+      "duration_ms": 613,
+      "exit_code": 1,
+      "file": "environment/app/recovery_cli.py",
+      "killed": true,
+      "name": "dead_letter_count_inflated"
+    },
+    {
+      "duration_ms": 639,
+      "exit_code": 1,
+      "file": "environment/app/recovery_cli.py",
+      "killed": true,
+      "name": "inserted_count_inflated"
+    }
+  ],
+  "survived": [],
+  "total_duration_ms": 18638,
+  "total_mutants": 30
+}
