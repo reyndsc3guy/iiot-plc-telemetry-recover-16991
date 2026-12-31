@@ -273,8 +273,22 @@ def check_marker_and_docs(root, problems):
         if needle not in instruction and needle != "docker compose":
             problems.append("instruction.md missing %r" % needle)
     trial_name = "model" + "_trial"
+    log_path = root / "audit" / (trial_name + "_log.jsonl")
+    diff_path = root / "audit" / (trial_name + "_diff.patch")
+    metered = 0
+    if log_path.is_file():
+        for line in log_path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                row = json.loads(line)
+                metered += int(row.get("input_tokens", 0))
+                metered += int(row.get("output_tokens", 0))
+    real_trial = (metered > 0 and diff_path.is_file()
+                  and diff_path.stat().st_size > 0)
+    allowed_trial = {trial_name + "_diff.patch", trial_name + "_log.jsonl",
+                     trial_name + "_report.md"}
     for path in repo_files(root):
-        if trial_name in path.name:
+        if trial_name in path.name and not (
+                real_trial and path.name in allowed_trial):
             problems.append("placeholder trial artifact present: %s"
                             % path.relative_to(root))
         if path.suffix in (".pyc",) or "__pycache__" in path.parts:

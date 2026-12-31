@@ -1,0 +1,198 @@
+diff --git a/src/checkpoint_repo.py b/src/checkpoint_repo.py
+index 19ecafa..f6ea25d 100644
+--- a/src/checkpoint_repo.py
++++ b/src/checkpoint_repo.py
+@@ -4,31 +4,37 @@ Crash recovery replays buffered windows into this store, so storing
+ must be idempotent under the unique key (plc_id, seq_no), mirroring
+ the primary key in the Postgres schema. Aggregates move only for
+ genuinely new keys. A named checkpoint snapshots frames and
+-aggregates together, and rollback restores both together, because a
+-store whose counters describe frames it no longer holds is worse
+-than no checkpoint at all: every downstream total becomes a lie
+-that still looks plausible."""
++aggregates together, and rollback restores both together.
++"""
++
++from copy import deepcopy
++from threading import RLock
+ 
+ from aggregates import AggregateBook
+-from errors import CheckpointError
+ 
+ 
+ class CheckpointRepo:
+     """In-process frame store with named checkpoint snapshots."""
+ 
+     def __init__(self):
+-        self._frames = []
++        self._frames = {}
+         self._book = AggregateBook()
+         self._snapshots = {}
++        self._lock = RLock()
+ 
+     def upsert_frames(self, frames):
+         """Store frames and return (inserted, duplicates) counts."""
+         inserted = 0
+         duplicates = 0
+-        for frame in frames:
+-            self._frames.append(frame)
+-            self._book.apply(frame)
+-            inserted += 1
++        with self._lock:
++            for frame in frames:
++                key = frame.key
++                if key in self._frames:
++                    duplicates += 1
++                    continue
++                self._book.apply(frame)
++                self._frames[key] = frame
++                inserted += 1
+         return inserted, duplicates
+ 
+     def replay(self, frames):
+@@ -37,44 +43,49 @@ class CheckpointRepo:
+ 
+     def commit_checkpoint(self, name):
+         """Snapshot current frames and aggregates under a name."""
+-        self._snapshots[name] = {
+-            "frames": list(self._frames),
+-            "aggregates": self._book.copy_state(),
+-        }
++        with self._lock:
++            self._snapshots[name] = deepcopy((self._frames, self._book))
+         return name
+ 
+     def rollback(self, name):
+         """Restore the named snapshot; unknown names raise KeyError."""
+-        if name not in self._snapshots:
+-            raise CheckpointError(name)
+-        snapshot = self._snapshots[name]
+-        self._frames = list(snapshot["frames"])
++        with self._lock:
++            snapshot = self._snapshots[name]
++            self._frames, self._book = deepcopy(snapshot)
+         return name
+ 
+     def has_checkpoint(self, name):
+         """True when a checkpoint with this name has been committed."""
+-        return name in self._snapshots
++        with self._lock:
++            return name in self._snapshots
+ 
+     def checkpoint_names(self):
+         """Sorted names of committed checkpoints."""
+-        return sorted(self._snapshots)
++        with self._lock:
++            return sorted(self._snapshots)
+ 
+     def aggregate(self, plc_id):
+         """Aggregate counters for one PLC, empty shape when unknown."""
+-        return self._book.aggregate(plc_id)
++        with self._lock:
++            return self._book.aggregate(plc_id)
+ 
+     def aggregates(self):
+         """All per PLC aggregates in sorted PLC order."""
+-        return self._book.aggregates()
++        with self._lock:
++            return self._book.aggregates()
+ 
+     def total_count(self):
+         """Number of frames currently held by the store."""
+-        return len(self._frames)
++        with self._lock:
++            return len(self._frames)
+ 
+     def stored_keys(self):
+         """Idempotency keys of held frames in storage order."""
+-        return [frame.key for frame in self._frames]
++        with self._lock:
++            return list(self._frames)
+ 
+     def frames_for(self, plc_id):
+         """Held frames for one PLC in storage order."""
+-        return [frame for frame in self._frames if frame.plc_id == plc_id]
++        with self._lock:
++            return [frame for frame in self._frames.values()
++                    if frame.plc_id == plc_id]
+diff --git a/src/health.py b/src/health.py
+index 8a05fe6..53c5197 100644
+--- a/src/health.py
++++ b/src/health.py
+@@ -1,24 +1,25 @@
+-"""Liveness probing across the gateway infrastructure.
+-
+-The health endpoint must tell the truth about the two external
+-systems the pipeline depends on. Postgres is probed with a real
+-SELECT 1 through pg8000 and Redis with a real PING through the redis
+-client, each on a fresh connection that is closed afterwards. A
+-disabled store is reported as disabled rather than healthy, so an
+-operator reading the payload can tell an offline rehearsal apart
+-from a fully wired deployment. The aggregate status is ok only when
+-every configured dependency answers."""
++"""Liveness probing across configured gateway dependencies."""
+ 
+ import time
+ 
+ 
++def _probe(store, enabled):
++    """Return whether a configured dependency answered its probe."""
++    if not enabled:
++        return False
++    try:
++        return bool(store.ping())
++    except Exception:
++        return False
++
++
+ def probe_stores(db_store, cache_store):
+-    """Probe both stores and return per dependency detail."""
++    """Probe both stores independently and return per-dependency detail."""
+     started = time.perf_counter()
+-    db_enabled = bool(db_store and db_store.enabled)
+-    cache_enabled = bool(cache_store and cache_store.enabled)
+-    db_ok = db_store.ping() if db_enabled else None
+-    cache_ok = cache_store.ping() if cache_enabled else None
++    db_enabled = bool(db_store is not None and db_store.enabled)
++    cache_enabled = bool(cache_store is not None and cache_store.enabled)
++    db_ok = _probe(db_store, db_enabled)
++    cache_ok = _probe(cache_store, cache_enabled)
+     return {
+         "db_enabled": db_enabled,
+         "db_ok": db_ok,
+@@ -31,11 +32,10 @@ def probe_stores(db_store, cache_store):
+ def health_status(db_store, cache_store, stored=0, alarms=0):
+     """Full health payload for the HTTP endpoint and CLI checks."""
+     probe = probe_stores(db_store, cache_store)
+-    configured_ok = True
+-    if probe["db_enabled"] and not probe["db_ok"]:
+-        configured_ok = False
+-    if probe["cache_enabled"] and not probe["cache_ok"]:
+-        configured_ok = False
++    configured_ok = (
++        (not probe["db_enabled"] or probe["db_ok"])
++        and (not probe["cache_enabled"] or probe["cache_ok"])
++    )
+     return {
+         "status": "ok" if configured_ok else "degraded",
+         "db": probe["db_ok"],
+@@ -49,5 +49,5 @@ def health_status(db_store, cache_store, stored=0, alarms=0):
+ 
+ 
+ def is_healthy(payload):
+-    """True when a health payload reports every dependency answering."""
++    """True when every configured dependency answers."""
+     return payload.get("status") == "ok"
+diff --git a/src/watermark.py b/src/watermark.py
+index f0e4d6a..080bd0a 100644
+--- a/src/watermark.py
++++ b/src/watermark.py
+@@ -37,7 +37,7 @@ class WatermarkTracker:
+         """Classify one timestamp against the current watermark."""
+         if self._max_ts is None:
+             return False
+-        return float(ts) <= self._max_ts - self.watermark_seconds
++        return float(ts) < self._max_ts - self.watermark_seconds
+ 
+     def observe(self, ts):
+         """Classify then fold one accepted timestamp into the maximum.

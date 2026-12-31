@@ -2,7 +2,7 @@
   "alt_patch_bytes": 20908,
   "compose_services": 5,
   "duplicate_line_rate": 0.1634,
-  "files_hashed": 81,
+  "files_hashed": 86,
   "marker_pid": 16991,
   "milestones": [
     "M1",

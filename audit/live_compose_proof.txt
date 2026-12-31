@@ -1,0 +1,136 @@
+# Live Docker Verification Proof (#16991 V3.0.0)
+
+- Static AST Reachability: {'pkg': 'src', 'entries': ['cli', 'http_service', 'pipeline'], 'total_modules': 27, 'reachable_count': 27, 'orphans': []}
+- Exact Duplicate Code/SQL Files: 0
+- Compose Services: ['db', 'cache', 'api', 'solve', 'verify'] (valid=True, drivers_match=True)
+- Patch Divergence (`reference.patch` vs `alt_impl.patch`): SequenceMatcher = 0.274
+- Solve Container Isolation: True
+
+## NOP (Untouched Starter)
+- runner: live_docker_compose
+- verify_rc: 1
+- tail:
+-----------------------------------------------------------
+Traceback (most recent call last):
+  File "/verify_tests/test_platform.py", line 131, in test_watermark_tracker_edges
+    self.assertFalse(tracker.is_late(95.0))
+AssertionError: True is not false
+
+----------------------------------------------------------------------
+Ran 131 tests in 6.069s
+
+FAILED (failures=31, errors=18)
+--- STDOUT ---
+CHED
+
+#10 [5/8] COPY src ./src
+#10 CACHED
+
+#11 [4/8] RUN pip install --no-cache-dir -r requirements.lock
+#11 CACHED
+
+#12 [2/8] WORKDIR /app
+#12 CACHED
+
+#13 [8/8] COPY instruction.md ./
+#13 CACHED
+
+#14 exporting to image
+#14 exporting layers done
+#14 exporting manifest sha256:61102dc7bb0b0df67fd5d2e280f1fd1abcda3979a916413b9b29f9a53e947214 0.0s done
+#14 exporting config sha256:d42239549e1f9aa5817194bc513abfdc802e8159ccebbbd82528339a7937bdfa
+#14 exporting config sha256:d42239549e1f9aa5817194bc513abfdc802e8159ccebbbd82528339a7937bdfa 0.0s done
+#14 exporting attestation manifest sha256:e74fb729cb14a9f1c5b756b31156f5804bd0e02a04430b345398b3988e956b95 0.0s done
+#14 exporting manifest list sha256:bfbeaff38d1e1f735d0cc00081362929cb61373fd02c29575b3fb6d6c0bdc404 0.0s done
+#14 naming to docker.io/library/iiot-plc-telemetry-recover-16991:3.0.0 done
+#14 unpacking to docker.io/library/iiot-plc-telemetry-recover-16991:3.0.0 done
+#14 DONE 0.1s
+
+#15 resolving provenance for metadata file
+#15 DONE 0.0s
+
+## Oracle Reference Solution
+- runner: live_docker_compose
+- verify_rc: 0
+- live_pg_proof:
+5
+130
+- live_redis_proof:
+17
+total_commands_processed:117
+keyspace_hits:8
+keyspace_misses:0
+- tail:
+d_map_deterministic (test_platform.TestSupportModules.test_shard_map_deterministic) ... ok
+test_try_parse_frame_pair (test_platform.TestSupportModules.test_try_parse_frame_pair) ... ok
+test_watermark_tracker_edges (test_platform.TestSupportModules.test_watermark_tracker_edges) ... ok
+
+----------------------------------------------------------------------
+Ran 140 tests in 8.130s
+
+OK
+--- STDOUT ---
+db/init ./db/init
+#10 CACHED
+
+#11 [3/8] COPY requirements.lock ./
+#11 CACHED
+
+#12 [4/8] RUN pip install --no-cache-dir -r requirements.lock
+#12 CACHED
+
+#13 [8/8] COPY instruction.md ./
+#13 CACHED
+
+#14 exporting to image
+#14 exporting layers done
+#14 exporting manifest sha256:be592d2c4f42bf1a4b74c8fc76e447da32572508da93aa4b80790c9a586bad2e 0.0s done
+#14 exporting config sha256:9d4cc4c4149cf3eec47cfa9574db85d2185130fe7ab71f769a4986f760917478
+#14 exporting config sha256:9d4cc4c4149cf3eec47cfa9574db85d2185130fe7ab71f769a4986f760917478 0.0s done
+#14 exporting attestation manifest sha256:2adcad90342bd44e411c338d9de16d5b255bba8fee1fe65eeb5a2131c18369e0 0.0s done
+#14 exporting manifest list sha256:e0861c84b2fd216622f1d128d5e419eed7ac2635841d5ef3ed73a392fe566b28 0.0s done
+#14 naming to docker.io/library/iiot-plc-telemetry-recover-16991:3.0.0 done
+#14 unpacking to docker.io/library/iiot-plc-telemetry-recover-16991:3.0.0 done
+#14 DONE 0.1s
+
+#15 resolving provenance for metadata file
+#15 DONE 0.0s
+
+## Alternative Independent Solution
+- runner: live_docker_compose
+- verify_rc: 0
+- tail:
+_map_deterministic (test_platform.TestSupportModules.test_shard_map_deterministic) ... ok
+test_try_parse_frame_pair (test_platform.TestSupportModules.test_try_parse_frame_pair) ... ok
+test_watermark_tracker_edges (test_platform.TestSupportModules.test_watermark_tracker_edges) ... ok
+
+----------------------------------------------------------------------
+Ran 140 tests in 15.941s
+
+OK
+--- STDOUT ---
+0 [6/8] COPY db/init ./db/init
+#10 CACHED
+
+#11 [2/8] WORKDIR /app
+#11 CACHED
+
+#12 [4/8] RUN pip install --no-cache-dir -r requirements.lock
+#12 CACHED
+
+#13 [8/8] COPY instruction.md ./
+#13 CACHED
+
+#14 exporting to image
+#14 exporting layers done
+#14 exporting manifest sha256:32bd3bbd9bef75c190dc5d7712d2b1713133d2f9554b240e3c9b625489fc784f 0.0s done
+#14 exporting config sha256:5a95d32891be03d9193f460a705b17166c54463b90859b476072a84babd6bea9
+#14 exporting config sha256:5a95d32891be03d9193f460a705b17166c54463b90859b476072a84babd6bea9 0.0s done
+#14 exporting attestation manifest sha256:05df6e8429dc87e0c3f8e75f2594b70d1b5d3b66c416ba47a481b379edaad6ed 0.0s done
+#14 exporting manifest list sha256:69397d6f5d17f2334d44f98737898fcc9b23deaf33734619837504132240b663 0.0s done
+#14 naming to docker.io/library/iiot-plc-telemetry-recover-16991:3.0.0 done
+#14 unpacking to docker.io/library/iiot-plc-telemetry-recover-16991:3.0.0 done
+#14 DONE 0.1s
+
+#15 resolving provenance for metadata file
+#15 DONE 0.0s
