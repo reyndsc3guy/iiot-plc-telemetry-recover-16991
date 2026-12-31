@@ -1,77 +1,79 @@
-# Industrial IoT PLC Telemetry Recovery
+# IIoT PLC Telemetry Recovery 16991
 
-Fault modes, boundary invariants and clean recovery guarantees come
-first in this repository. It is a Harbor task environment where four
-coupled ingestion faults in a PLC edge gateway pipeline must be
-diagnosed and repaired together: out-of-order frame drops, poison-pill
-batch stalls, checkpoint replay duplicates and unindexed alarm history
-lockups.
+Version 3.0.0. A fault diagnosis and recovery task for a PLC edge
+gateway ingestion pipeline, rebuilt around real infrastructure:
+Postgres 16.4 through the pg8000 driver, Redis 7.2 through the redis
+client, and a ThreadingHTTPServer HTTP service, all orchestrated by
+Docker Compose on an internal network.
 
-## The invariants that must hold
+## What is being repaired
 
-- Frame conservation: accepted + dead_lettered + duplicates equals the
-  input total on every batch, with no silent drops.
-- Failure isolation: one corrupt frame is quarantined to dead letter
-  with a diagnostic code and never stalls healthy frames.
-- Idempotent recovery: replaying a checkpoint window after a crash
-  inserts zero duplicates and leaves aggregates unchanged.
-- Rollback safety: checkpoint rollback restores frames and aggregates
-  together, never one without the other.
-- Inclusive boundaries: watermark edge, register and value limits,
-  alarm window edges and threshold equality all behave inclusively as
-  specified in instruction.md.
+Four coupled faults break frame conservation on the gateway:
+out-of-order frames are dropped, poison frames abort the batch,
+checkpoint replay duplicates stored frames and aggregates, and alarm
+history excludes its window edges while treating threshold equality
+as safe. The repair lives entirely under src, a flat module tree
+entered through python3 -B -m cli with PYTHONPATH set to src. The
+full contract, including frame fields, diagnostic codes, watermark
+edges, checkpoint semantics, alarm boundaries and HTTP endpoints,
+is specified in instruction.md.
 
 ## Layout
 
-- environment/app: the five core modules plus a lazy FastAPI shell.
-  The baseline ships with the four faults live so the verifier fails
-  before repair.
-- environment/db/schema.sql: Postgres 16 schema with the unique
-  (plc_id, seq_no) key and the (plc_id, ts) alarm index.
-- environment/fixtures/seed_data.py: deterministic synthetic fixture,
-  seed 716991, 32 PLCs, 8000 frames with injected faults and arrival
-  jitter, plus fixture-side expected counts and aggregates.
-- environment/tools/harness.py: offline end-to-end harness printing
-  JSON parity metrics using only the standard library.
-- solution: solve.sh plus two independent repairs, reference.patch
-  (reorder heap, dict upsert, bisect alarm index) and alt_impl.patch
-  (sort-at-end batches, seen-set store with derived aggregates,
-  dict-of-lists alarm index).
-- tests: behavior tests and anti-cheat tests, runnable with unittest
-  or pytest.
-- milestones and checkpoints: M1 to M4 dependency graph, per-milestone
-  checkpoints and a trace log.
-- audit: verification, mutation testing, negative controls, milestone
-  replay, model trial, compliance scan and checksums.
+1. src holds the application modules: frame parsing and validation,
+   watermark tracking, ingestion, checkpoint storage, alarm history,
+   Postgres and Redis stores, health probing, the HTTP service, the
+   pipeline and the command line entry point.
+2. db/init/001_schema.sql is the single schema file. It creates the
+   telemetry_frames table with primary key (plc_id, seq_no),
+   dead_letter_frames, checkpoints, alarm_history with a (plc_id, ts)
+   index, and plc_aggregates.
+3. fixtures holds the deterministic seeded frame generator used by
+   the tests, seed 716991 with 32 PLCs and 8000 frames.
+4. tests holds offline contract tests, platform tests, live
+   integration tests and anti-cheat guards.
+5. solution holds the reference patch, the alternative
+   implementation patch and solve.sh, which applies the reference
+   patch by default and the alternative patch when ALT=1 is set.
+6. milestones and checkpoints describe the four stage repair path,
+   and audit holds the verification scripts and measured reports.
 
-## Running locally
+## Running
 
-The core is pure standard library, so no install is needed offline:
+Offline, with no database or cache configured, the rehearsal and
+the test suite run directly:
 
-    python3 -m unittest discover -s tests -v
-    bash solution/solve.sh
-    python3 environment/tools/harness.py
-    bash audit/verify_all.sh
+    PYTHONPATH=src:fixtures python3 -B -m cli rehearsal
+    PYTHONPATH=src:fixtures python3 -B -m unittest discover -s tests -v
 
-The first command fails on the unmodified baseline by design. After
-solve.sh applies the reference repair, the suite passes and the
-harness reports parity over the 8000 seeded frames.
+The live suite skips itself offline. With Docker Compose, the full
+stack including live Postgres, Redis and HTTP verification runs as:
 
-## Running containerized
+    docker compose up -d db cache api
+    docker compose run --rm verify
 
-    docker compose up --build
+The verify service waits for healthy db, cache and api services,
+then runs the unittest suite directly against the bind mounted src
+with REQUIRE_LIVE_INFRA=1, so the live integration tests exercise
+real database rows, real Redis keys with TTLs and real HTTP calls.
+The api service bind mounts src read only, so repaired code is
+served without rebuilding the image. The solve service mounts only
+src read write for repair sessions inside the compose network.
 
-Two containers: the app on python:3.12-slim as a non-root user and
-Postgres 16 on postgres:16-alpine, capped at 2 vCPU and 1.5 GB total,
-on an internal network. The app image copies only environment; tests,
-solution, checkpoints and audit are never mounted into the solve
-container. Local verification for this delivery ran offline in a
-sandbox without Docker; the Dockerfile and compose file are provided
-for containerized reproduction and no container timings are claimed.
+## Dependencies and licensing
 
-## Provenance
+requirements.lock pins pg8000 1.31.2 (BSD-3-Clause) and redis 5.2.1
+(MIT) plus transitive dependencies scramp, asn1crypto,
+python-dateutil and six. No GPL, AGPL or LGPL dependency is present.
+spdx_inventory.json records every package and license, and
+LICENSE_AND_PROVENANCE.md records provenance. All telemetry data in
+this repository is synthetic.
 
-All code, prose and fixture data are original and synthetic. Zero real
-plant data, zero personal data, zero credentials. Dependencies are
-pinned permissive-license packages only; see LICENSE_AND_PROVENANCE.md
-for the SPDX table and the AI training and evaluation grant.
+## Verification evidence
+
+The audit directory records measured local results: baseline failure,
+reference and alternative implementation passes, mutation testing,
+negative controls, milestone replay, compliance scanning and
+SHA256SUMS over the repository. Live compose evidence is produced by
+running the verify service in the compose environment described
+above.

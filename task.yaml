@@ -1,19 +1,24 @@
 name: iiot-plc-telemetry-recover-16991
-version: 1.0.0
-category: fault-diagnosis-and-recovery
+version: 3.0.0
+category: B4
 domain: industrial-iot
 difficulty: hard
 description: >-
   Diagnose and recover four coupled PLC edge gateway ingestion failures:
   out-of-order frame drops, poison-pill batch stalls, checkpoint replay
-  duplicates and unindexed alarm history lockups, restoring exact frame
-  conservation over 8000 seeded synthetic frames.
+  duplicates and alarm history boundary exclusion, restoring exact frame
+  conservation over 8000 seeded synthetic frames with real Postgres,
+  Redis and HTTP services under Docker Compose.
 environment:
   type: docker-compose
-  services: [app, db]
+  compose_file: docker-compose.yaml
+  services: [db, cache, api, solve, verify]
+  db_image: postgres:16.4-alpine
+  cache_image: redis:7.2-alpine
   app_image: python:3.12-slim
-  db_image: postgres:16-alpine
-  network: offline
+  network: internal
+  entrypoint: python3 -B -m cli serve
+  workspace: src
   resources:
     max_vcpu: 2
     max_memory_gb: 1.5
@@ -22,11 +27,12 @@ environment:
   frame_count: 8000
 agent:
   timeout_sec: 14400
-  workspace: /srv
+  workspace: src
 verifier:
-  command: python3 -m unittest discover -s tests -v
-  timeout_sec: 300
+  command: docker compose run --rm verify
+  timeout_sec: 900
 solution:
   command: bash solution/solve.sh
+  alt_command: ALT=1 bash solution/solve.sh
 milestones: [M1, M2, M3, M4]
 license: MIT

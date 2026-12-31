@@ -1,37 +1,52 @@
 {
-  "all_ok": true,
-  "checkpoints": {
-    "m1": true,
-    "m2": true,
-    "m3": true,
-    "m4": true
-  },
-  "dag_acyclic": true,
-  "dag_errors": [],
-  "dag_nodes": [
+  "checkpoints": [
+    {
+      "checkpoint": "checkpoints/m1",
+      "exit_code": 0,
+      "id": "M1",
+      "tail": [
+        "",
+        "OK",
+        "checkpoint M1 ok"
+      ]
+    },
+    {
+      "checkpoint": "checkpoints/m2",
+      "exit_code": 0,
+      "id": "M2",
+      "tail": [
+        "",
+        "OK",
+        "checkpoint M2 ok"
+      ]
+    },
+    {
+      "checkpoint": "checkpoints/m3",
+      "exit_code": 0,
+      "id": "M3",
+      "tail": [
+        "",
+        "OK",
+        "checkpoint M3 ok"
+      ]
+    },
+    {
+      "checkpoint": "checkpoints/m4",
+      "exit_code": 0,
+      "id": "M4",
+      "tail": [
+        "",
+        "OK",
+        "checkpoint M4 ok"
+      ]
+    }
+  ],
+  "milestones": [
     "M1",
     "M2",
     "M3",
     "M4"
   ],
-  "replay": {
-    "M1": {
-      "duration_ms": 104,
-      "ok": true
-    },
-    "M2": {
-      "duration_ms": 192,
-      "ok": true
-    },
-    "M3": {
-      "duration_ms": 103,
-      "ok": true
-    },
-    "M4": {
-      "duration_ms": 699,
-      "ok": true
-    }
-  },
-  "trace_entries": 4,
-  "trace_fields_ok": true
+  "ok": true,
+  "problems": []
 }

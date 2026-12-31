@@ -1,22 +1,17 @@
 FROM python:3.12-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/src
 
-WORKDIR /srv
+WORKDIR /app
 
-COPY requirements.txt /srv/requirements.txt
-RUN pip install --no-cache-dir -r /srv/requirements.txt
+COPY requirements.lock ./
+RUN pip install --no-cache-dir -r requirements.lock
 
-COPY environment /srv/environment
+COPY src ./src
+COPY db/init ./db/init
+COPY fixtures ./fixtures
+COPY instruction.md ./
 
-RUN useradd --create-home --uid 10001 gateway \
-    && chown -R gateway:gateway /srv
-USER gateway
+EXPOSE 8080
 
-WORKDIR /srv/environment/app
-EXPOSE 8000
-
-HEALTHCHECK --interval=10s --timeout=3s --retries=5 \
-    CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
-
-CMD ["uvicorn", "main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python3", "-B", "-m", "cli", "serve"]

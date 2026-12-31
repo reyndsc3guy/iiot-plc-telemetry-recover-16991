@@ -1,235 +1,508 @@
---- a/environment/app/ingestor.py
-+++ b/environment/app/ingestor.py
-@@ -1,15 +1,15 @@
--"""Batch ingestor for PLC telemetry frames.
-+"""Batch ingestor, alternate repair.
+diff --git a/src/alarm_engine.py b/src/alarm_engine.py
+index 27be97a..2f9e5c9 100644
+--- a/src/alarm_engine.py
++++ b/src/alarm_engine.py
+@@ -1,58 +1,61 @@
+-"""Alarm history for PLC threshold breaches.
+-
+-Operators query alarm history by PLC and time window while an
+-incident is unfolding, so the answers must be exact at the window
+-edges, free of duplicates, and ordered by time. A repeated delivery
+-of the same alarm, identified by (plc_id, ts, code), is one alarm,
+-not two. Threshold comparison treats equality as a breach: a sensor
+-sitting exactly on its limit is already outside the safe envelope
+-the limit was drawn to describe."""
++"""Alarm history with scan based deduplication and sorted reads.
++
++Rows live in per PLC buckets. Adding an alarm scans its bucket for
++an existing (ts, code) pair before appending, so a redelivered alarm
++is reported as a duplicate instead of being stored twice. Queries
++filter the bucket with inclusive bounds and sort the survivors by
++(ts, code) at read time; nothing about arrival order leaks into the
++answer. Threshold handling treats equality as a breach by checking
++that the value is not below the limit. The scan and sort costs are
++paid per operation in exchange for zero auxiliary index state that
++could disagree with the buckets."""
  
--Known fault modes in this baseline, documented for the recovery task:
--frames that arrive out of order are dropped once a larger sequence
--number has been seen for the same PLC, and one poison frame aborts the
--whole batch. Both break the frame conservation invariant
--accepted + dead_lettered + duplicates == input_total.
-+This variant collects the healthy frames of a batch into a plain list
-+and sorts once at the end instead of maintaining a heap. Dedupe uses a
-+set of (plc_id, seq_no) keys. Poison frames are quarantined with
-+their diagnostic code, late frames are counted against the watermark
-+but never dropped, and conservation holds exactly per batch.
- """
- 
- from dataclasses import dataclass
- 
--from frame_parser import parse_frame
-+from frame_parser import FrameError, parse_frame
+ from alarm_index import AlarmIndex
  
  
- @dataclass
-@@ -25,23 +25,42 @@
+ class AlarmEngine:
+-    """Alarm storage and window queries backed by per PLC buckets."""
++    """Bucket stored alarms with deduplication on identity."""
+ 
+     def __init__(self):
+-        self._index = AlarmIndex()
++        self._buckets = AlarmIndex()
+ 
+     def add_alarm(self, plc_id, ts, code, severity="high"):
+-        """Store one alarm; return True when it was stored."""
+-        row = {
++        """Store unless (plc_id, ts, code) already exists in the bucket."""
++        moment = float(ts)
++        for existing in self._buckets.rows_for(plc_id):
++            if existing["ts"] == moment and existing["code"] == code:
++                return False
++        self._buckets.add_row({
+             "plc_id": plc_id,
+-            "ts": float(ts),
++            "ts": moment,
+             "code": code,
+             "severity": severity,
+-        }
+-        self._index.add_row(row)
++        })
+         return True
+ 
+     def query(self, plc_id, start, end):
+-        """Alarms for one PLC inside the time window, as row dicts."""
+-        results = []
+-        for row in self._index.rows_for(plc_id):
+-            if start < row["ts"] < end:
+-                results.append(dict(row))
+-        return results
++        """Inclusive window rows for one PLC sorted by (ts, code)."""
++        low = float(start)
++        high = float(end)
++        inside = [row for row in self._buckets.rows_for(plc_id)
++                  if low <= row["ts"] <= high]
++        inside.sort(key=lambda row: (row["ts"], row["code"]))
++        return inside
+ 
+     def raise_if_breach(self, plc_id, ts, value, threshold, code="THRESHOLD"):
+-        """Raise an alarm when value reaches the threshold.
+-
+-        Returns True when an alarm was stored and False when the
+-        reading stayed below the threshold."""
+-        if value > threshold:
+-            return self.add_alarm(plc_id, ts, code)
+-        return False
++        """Equality breaches: anything not below the limit raises."""
++        if value < threshold:
++            return False
++        return self.add_alarm(plc_id, ts, code)
+ 
+     def total_count(self):
+-        """Total alarms stored across every PLC."""
+-        return self._index.total_count()
++        """Alarms across all buckets."""
++        return self._buckets.total_count()
+ 
+     def count_for(self, plc_id):
+-        """Alarms stored for one PLC."""
+-        return self._index.count_for(plc_id)
++        """Alarms in one PLC bucket."""
++        return self._buckets.count_for(plc_id)
+ 
+     def summary(self):
+-        """Per PLC alarm counts for metrics and health surfaces."""
+-        return self._index.summary()
++        """Per PLC bucket sizes."""
++        return self._buckets.summary()
+diff --git a/src/checkpoint_repo.py b/src/checkpoint_repo.py
+index 19ecafa..59a7b45 100644
+--- a/src/checkpoint_repo.py
++++ b/src/checkpoint_repo.py
+@@ -1,80 +1,91 @@
+-"""Checkpoint store for ingested telemetry frames.
+-
+-Crash recovery replays buffered windows into this store, so storing
+-must be idempotent under the unique key (plc_id, seq_no), mirroring
+-the primary key in the Postgres schema. Aggregates move only for
+-genuinely new keys. A named checkpoint snapshots frames and
+-aggregates together, and rollback restores both together, because a
+-store whose counters describe frames it no longer holds is worse
+-than no checkpoint at all: every downstream total becomes a lie
+-that still looks plausible."""
++"""Append log checkpoint store with derived aggregates.
++
++Frames land in an append only log guarded by an identity registry,
++so replaying a buffered window appends nothing and reports every
++replayed frame as a duplicate. Aggregates are never maintained
++incrementally here; each aggregate read replays the log into a fresh
++AggregateBook and answers from that derivation. Derived state cannot
++drift from the log by construction, which removes the whole class
++of counter versus frame mismatches after rollback. A checkpoint
++records a copy of the log at commit time, and rollback restores
++that copy and rebuilds the identity registry from it, so frames
++stored after the checkpoint can be
++inserted again while frames stored before it stay duplicates."""
+ 
+ from aggregates import AggregateBook
+ from errors import CheckpointError
  
  
- class Ingestor:
--    """Arrival-order ingestor with a per-PLC high water mark."""
-+    """Sort-at-end batch ingestor with set based dedupe."""
+ class CheckpointRepo:
+-    """In-process frame store with named checkpoint snapshots."""
++    """Log structured store; aggregates derived on every read."""
+ 
+     def __init__(self):
+-        self._frames = []
+-        self._book = AggregateBook()
+-        self._snapshots = {}
++        self._log = []
++        self._identities = set()
++        self._marks = {}
+ 
+     def upsert_frames(self, frames):
+-        """Store frames and return (inserted, duplicates) counts."""
++        """Append new identities; return (inserted, duplicates)."""
+         inserted = 0
+         duplicates = 0
+         for frame in frames:
+-            self._frames.append(frame)
+-            self._book.apply(frame)
++            identity = (frame.plc_id, frame.seq_no)
++            if identity in self._identities:
++                duplicates += 1
++                continue
++            self._identities.add(identity)
++            self._log.append(frame)
+             inserted += 1
+         return inserted, duplicates
+ 
+     def replay(self, frames):
+-        """Replay a buffered window through the same idempotent upsert."""
++        """Replay goes through the same identity guarded append."""
+         return self.upsert_frames(frames)
+ 
+     def commit_checkpoint(self, name):
+-        """Snapshot current frames and aggregates under a name."""
+-        self._snapshots[name] = {
+-            "frames": list(self._frames),
+-            "aggregates": self._book.copy_state(),
+-        }
++        """Record a copy of the current log under a checkpoint name."""
++        self._marks[name] = tuple(self._log)
+         return name
+ 
+     def rollback(self, name):
+-        """Restore the named snapshot; unknown names raise KeyError."""
+-        if name not in self._snapshots:
++        """Restore the marked log copy; unknown names raise KeyError."""
++        if name not in self._marks:
+             raise CheckpointError(name)
+-        snapshot = self._snapshots[name]
+-        self._frames = list(snapshot["frames"])
++        self._log = list(self._marks[name])
++        self._identities = {(f.plc_id, f.seq_no) for f in self._log}
+         return name
+ 
+     def has_checkpoint(self, name):
+-        """True when a checkpoint with this name has been committed."""
+-        return name in self._snapshots
++        """Whether a mark exists under this name."""
++        return name in self._marks
+ 
+     def checkpoint_names(self):
+-        """Sorted names of committed checkpoints."""
+-        return sorted(self._snapshots)
++        """Sorted checkpoint names currently marked."""
++        return sorted(self._marks)
++
++    def _derived_book(self):
++        """Replay the whole log into a fresh aggregate book."""
++        book = AggregateBook()
++        for frame in self._log:
++            book.apply(frame)
++        return book
+ 
+     def aggregate(self, plc_id):
+-        """Aggregate counters for one PLC, empty shape when unknown."""
+-        return self._book.aggregate(plc_id)
++        """Derived aggregate for one PLC, empty shape when unknown."""
++        return self._derived_book().aggregate(plc_id)
+ 
+     def aggregates(self):
+-        """All per PLC aggregates in sorted PLC order."""
+-        return self._book.aggregates()
++        """Derived aggregates for every PLC in the log."""
++        return self._derived_book().aggregates()
+ 
+     def total_count(self):
+-        """Number of frames currently held by the store."""
+-        return len(self._frames)
++        """Frames currently in the log."""
++        return len(self._log)
+ 
+     def stored_keys(self):
+-        """Idempotency keys of held frames in storage order."""
+-        return [frame.key for frame in self._frames]
++        """Identities in log order."""
++        return [(f.plc_id, f.seq_no) for f in self._log]
+ 
+     def frames_for(self, plc_id):
+-        """Held frames for one PLC in storage order."""
+-        return [frame for frame in self._frames if frame.plc_id == plc_id]
++        """Log frames belonging to one PLC, in log order."""
++        return [f for f in self._log if f.plc_id == plc_id]
+diff --git a/src/ingestor.py b/src/ingestor.py
+index cc8e973..b56362b 100644
+--- a/src/ingestor.py
++++ b/src/ingestor.py
+@@ -1,16 +1,25 @@
+-"""Batch ingestion for PLC telemetry frames.
++"""Two pass batch ingestion with per PLC heap merge ordering.
+ 
+-The ingestor is the conservation boundary of the gateway. Every raw
+-frame handed to ingest_batch must leave through exactly one of three
+-doors: accepted as a validated Frame, quarantined in the dead letter
+-list with a diagnostic code, or counted as a duplicate of a frame
+-that was already accepted. Operators reconcile uplink loss from
+-those three counters, so the accounting has to be exact for empty
+-batches, all poison batches and replays alike. Arrival order is a
+-property of the network, while stored order is a property of the
+-data; the result separates the two concerns."""
++Pass one walks the batch in arrival order and separates the three
++populations the conservation contract cares about. Poison frames are
++quarantined with their diagnostic code and never interrupt the walk.
++Valid frames whose (plc_id, seq_no) identity was accepted in this or
++an earlier batch are counted as duplicates and set aside. Everything
++else is accepted, with lateness judged against the watermark as each
++frame arrives. Pass two groups accepted frames by PLC, sorts each
++group by sequence number, and merges the groups with a heap so the
++stored order is (plc_id, seq_no) without one global sort.
++
++The duplicate registry and the watermark both live across batches,
++matching a gateway process that stays up between uplinks. Restarting
++the process creates a fresh ingestor, and the checkpoint store then
++carries duplicate protection on its own."""
++
++import heapq
++from collections import defaultdict
+ 
+ from dead_letter import DeadLetterCollector
++from errors import FrameError
+ from frame_parser import parse_frame
+ from frame_types import IngestResult
+ from watermark import WatermarkTracker
+@@ -18,65 +27,76 @@ from watermark import WatermarkTracker
+ __all__ = ["IngestResult", "Ingestor"]
+ 
+ 
+-class Ingestor:
+-    """Stateful batch ingestor with watermark late accounting.
++def _merge_groups(groups):
++    """Heap merge per PLC groups already sorted by sequence number."""
++    streams = []
++    for plc_id in sorted(groups):
++        ordered = sorted(groups[plc_id], key=lambda frame: frame.seq_no)
++        streams.append(iter(ordered))
++    merged = heapq.merge(*streams, key=lambda frame: (frame.plc_id, frame.seq_no))
++    return list(merged)
+ 
+-    State carries across batches inside one process: the watermark
+-    remembers the highest event time seen, and the sequence guard
+-    remembers the highest sequence number seen per PLC. A fresh
+-    Ingestor models a freshly started gateway."""
++
++class Ingestor:
++    """Batch ingestor separating poison, duplicates and accepted."""
  
      def __init__(self, watermark_seconds=5.0):
          if watermark_seconds < 0:
              raise ValueError("watermark_seconds must be >= 0")
          self.watermark_seconds = float(watermark_seconds)
+-        self._watermark = WatermarkTracker(self.watermark_seconds)
 -        self._max_seq = {}
-+        self._seen_keys = set()
-+        self._max_ts = None
+-        self._batches = 0
+-        self._frames_seen = 0
++        self._tracker = WatermarkTracker(self.watermark_seconds)
++        self._accepted_identities = {}
++        self._batch_count = 0
++        self._seen_total = 0
  
      def ingest_batch(self, frames):
+-        """Ingest one batch and return its IngestResult accounting."""
+-        frames = list(frames)
 -        accepted = []
-+        healthy = []
-         dead_letter = []
-         duplicates = 0
-+        late_accepted = 0
-+        batch_max_ts = self._max_ts
-         for raw in frames:
+-        collector = DeadLetterCollector()
+-        duplicates = 0
+-        late_accepted = 0
+-        for raw in frames:
 -            frame = parse_frame(raw)
 -            seen_max = self._max_seq.get(frame.plc_id, -1)
 -            if frame.seq_no < seen_max:
++        """Run both passes and return the conservation accounting."""
++        batch = list(frames)
++        quarantine = DeadLetterCollector()
++        groups = defaultdict(list)
++        duplicate_total = 0
++        late_total = 0
++        for raw in batch:
 +            try:
 +                frame = parse_frame(raw)
-+            except FrameError as exc:
-+                dead_letter.append(
-+                    {"frame": raw, "code": exc.code, "detail": exc.detail}
-+                )
++            except FrameError as problem:
++                quarantine.add(raw, problem.code, problem.detail)
++                continue
++            identity = (frame.plc_id, frame.seq_no)
++            if identity in self._accepted_identities:
++                duplicate_total += 1
                  continue
 -            self._max_seq[frame.plc_id] = frame.seq_no
+-            if self._watermark.observe(frame.ts):
+-                late_accepted += 1
 -            accepted.append(frame)
--        return IngestResult(accepted, dead_letter, duplicates, 0)
-+            key = (frame.plc_id, frame.seq_no)
-+            if key in self._seen_keys:
-+                duplicates += 1
-+                continue
-+            if (
-+                batch_max_ts is not None
-+                and frame.ts < batch_max_ts - self.watermark_seconds
-+            ):
-+                late_accepted += 1
-+            if batch_max_ts is None or frame.ts > batch_max_ts:
-+                batch_max_ts = frame.ts
-+            self._seen_keys.add(key)
-+            healthy.append(frame)
-+        healthy.sort(key=lambda item: (item.plc_id, item.seq_no))
-+        self._max_ts = batch_max_ts
-+        return IngestResult(healthy, dead_letter, duplicates, late_accepted)
---- a/environment/app/checkpoint_repo.py
-+++ b/environment/app/checkpoint_repo.py
-@@ -1,56 +1,69 @@
--"""Checkpoint store for ingested frames.
-+"""Checkpoint store, alternate repair.
- 
--Known fault mode in this baseline: frames are kept in an append-only
--list with no unique (plc_id, seq_no) key, so replaying a checkpoint
--window after a crash appends the same frames again and every aggregate
--counter doubles. Rollback restores the frame list but not the
--aggregates, so a rolled back store still reports inflated totals.
-+Frames are kept in an append list guarded by a seen-key set, and
-+aggregates are recomputed from the stored frames on every read. That
-+trades read cost for a simpler invariant: there is no running counter
-+that can drift from the stored data, replay inserts nothing twice,
-+and rollback only has to restore the list and the key set together.
- """
- 
- 
- class CheckpointRepo:
--    """Append-only frame store with running aggregates."""
-+    """Seen-set guarded list store with derived aggregates."""
- 
-     def __init__(self):
-         self._frames = []
--        self._agg = {}
-+        self._seen_keys = set()
-         self._snapshots = {}
- 
-     def upsert_frames(self, frames):
-         inserted = 0
-         duplicates = 0
-         for frame in frames:
-+            key = (frame.plc_id, frame.seq_no)
-+            if key in self._seen_keys:
-+                duplicates += 1
-+                continue
-+            self._seen_keys.add(key)
-             self._frames.append(frame)
-             inserted += 1
--            agg = self._agg.setdefault(
-+        return inserted, duplicates
-+
-+    def replay(self, frames):
-+        return self.upsert_frames(frames)
-+
-+    def commit_checkpoint(self, name):
-+        self._snapshots[name] = (list(self._frames), set(self._seen_keys))
-+        return name
-+
-+    def rollback(self, name):
-+        if name not in self._snapshots:
-+            raise KeyError("unknown checkpoint: %s" % name)
-+        frames, seen_keys = self._snapshots[name]
-+        self._frames = list(frames)
-+        self._seen_keys = set(seen_keys)
-+
-+    def _derive(self):
-+        aggregates = {}
-+        for frame in self._frames:
-+            agg = aggregates.setdefault(
-                 frame.plc_id, {"count": 0, "sum_value": 0.0, "max_seq": -1}
-             )
-             agg["count"] += 1
-             agg["sum_value"] += frame.value
-             if frame.seq_no > agg["max_seq"]:
-                 agg["max_seq"] = frame.seq_no
--        return inserted, duplicates
--
--    def replay(self, frames):
--        return self.upsert_frames(frames)
--
--    def commit_checkpoint(self, name):
--        self._snapshots[name] = list(self._frames)
--        return name
--
--    def rollback(self, name):
--        if name not in self._snapshots:
--            raise KeyError("unknown checkpoint: %s" % name)
--        self._frames = list(self._snapshots[name])
-+        return aggregates
- 
-     def aggregate(self, plc_id):
--        agg = self._agg.get(plc_id)
-+        agg = self._derive().get(plc_id)
-         if agg is None:
-             return {"count": 0, "sum_value": 0.0, "max_seq": -1}
-         return dict(agg)
- 
-     def aggregates(self):
--        return {plc: dict(self._agg[plc]) for plc in sorted(self._agg)}
-+        derived = self._derive()
-+        return {plc: dict(derived[plc]) for plc in sorted(derived)}
- 
-     def total_count(self):
-         return len(self._frames)
---- a/environment/app/alarm_engine.py
-+++ b/environment/app/alarm_engine.py
-@@ -1,37 +1,42 @@
--"""Alarm history for PLC threshold breaches.
-+"""Alarm history, alternate repair.
- 
--Known fault mode in this baseline: history queries scan every alarm,
--use exclusive time bounds so alarms exactly on the window edge vanish,
--and return duplicates in arrival order. On a busy gateway that scan
--also holds the history lock long enough to stall ingestion.
-+Alarms are appended to a per-PLC list with a dedupe set, and queries
-+filter the single PLC list with inclusive bounds, then sort. That is
-+still an indexed access pattern by PLC, avoids the global scan, and
-+keeps edge alarms. Threshold comparison is inclusive.
- """
- 
- 
- class AlarmEngine:
--    """Flat alarm list with full-scan history queries."""
-+    """Dict-of-lists alarm index with filter and sort queries."""
- 
-     def __init__(self):
--        self._alarms = []
-+        self._by_plc = {}
-+        self._keys = set()
- 
-     def add_alarm(self, plc_id, ts, code, severity="high"):
--        self._alarms.append(
-+        key = (plc_id, float(ts), code)
-+        if key in self._keys:
-+            return False
-+        self._keys.add(key)
-+        self._by_plc.setdefault(plc_id, []).append(
-             {"plc_id": plc_id, "ts": float(ts), "code": code, "severity": severity}
+-        self._batches += 1
+-        self._frames_seen += len(frames)
++            self._accepted_identities[identity] = frame
++            if self._tracker.observe(frame.ts):
++                late_total += 1
++            groups[frame.plc_id].append(frame)
++        self._batch_count += 1
++        self._seen_total += len(batch)
+         return IngestResult(
+-            accepted=accepted,
+-            dead_letter=collector.entries,
+-            duplicates=duplicates,
+-            late_accepted=late_accepted,
++            accepted=_merge_groups(groups),
++            dead_letter=quarantine.entries,
++            duplicates=duplicate_total,
++            late_accepted=late_total,
          )
-         return True
  
-     def query(self, plc_id, start, end):
--        results = []
--        for alarm in self._alarms:
--            if alarm["plc_id"] != plc_id:
--                continue
--            if start < alarm["ts"] < end:
--                results.append(dict(alarm))
--        return results
-+        rows = [
-+            dict(alarm)
-+            for alarm in self._by_plc.get(plc_id, [])
-+            if float(start) <= alarm["ts"] <= float(end)
-+        ]
-+        rows.sort(key=lambda alarm: (alarm["ts"], alarm["code"]))
-+        return rows
+     def watermark_snapshot(self):
+-        """Current watermark state for metrics and health surfaces."""
+-        return self._watermark.snapshot()
++        """Derived watermark state from the tracker history."""
++        return self._tracker.snapshot()
  
-     def raise_if_breach(self, plc_id, ts, value, threshold, code="THRESHOLD"):
--        if value > threshold:
-+        if value >= threshold:
-             return self.add_alarm(plc_id, ts, code)
-         return False
+     def stats(self):
+-        """Lifetime counters for this ingestor instance."""
++        """Lifetime batch, frame and identity counters."""
++        plc_ids = {plc for plc, _seq in self._accepted_identities}
+         return {
+-            "batches": self._batches,
+-            "frames_seen": self._frames_seen,
++            "batches": self._batch_count,
++            "frames_seen": self._seen_total,
+             "watermark_seconds": self.watermark_seconds,
+-            "tracked_plcs": len(self._max_seq),
+-            "watermark": self._watermark.snapshot(),
++            "tracked_plcs": len(plc_ids),
++            "watermark": self._tracker.snapshot(),
+         }
  
-     def total_count(self):
--        return len(self._alarms)
-+        return len(self._keys)
+     def reset(self):
+-        """Forget cross batch state, as after a process restart."""
+-        self._watermark.reset()
+-        self._max_seq = {}
+-        self._batches = 0
+-        self._frames_seen = 0
++        """Forget identities and watermark history."""
++        self._tracker.reset()
++        self._accepted_identities = {}
++        self._batch_count = 0
++        self._seen_total = 0
+diff --git a/src/watermark.py b/src/watermark.py
+index f0e4d6a..bd116c9 100644
+--- a/src/watermark.py
++++ b/src/watermark.py
+@@ -1,71 +1,64 @@
+-"""Event time watermark tracking for late frame accounting.
+-
+-Network jitter reorders frames, so arrival order and event time
+-disagree. The watermark is the highest event timestamp observed so
+-far minus a grace window. Frames older than that line are reported
+-as late so operators can see uplink trouble, while still being
+-accepted: lateness is telemetry about the network, never a reason
+-to discard a valid reading. The tracker is deliberately small and
+-stateful across batches, matching how a gateway process experiences
+-the stream."""
++"""Late arrival classification by full history recomputation.
+ 
++This tracker keeps every accepted event timestamp and derives the
++watermark from the recorded history on each query instead of
++maintaining a running maximum. Recomputation costs more per frame
++than an incremental maximum, and in exchange the classification rule
++stays auditable: given the history list, any operator can replay the
++exact decision the gateway made for a given arrival, with no hidden
++state folded into a single number. For gateway batch sizes the
++history scan is comfortably fast, and memory stays proportional to
++accepted frames inside one process lifetime."""
+ 
+ class WatermarkTracker:
+-    """Tracks the maximum event time and classifies late arrivals."""
++    """History based watermark with strict late classification."""
+ 
+     def __init__(self, watermark_seconds=5.0):
+         if watermark_seconds < 0:
+             raise ValueError("watermark_seconds must be >= 0")
+         self.watermark_seconds = float(watermark_seconds)
+-        self._max_ts = None
+-        self._observed = 0
+-        self._late = 0
++        self._history = []
++        self._late_total = 0
+ 
+     @property
+     def max_ts(self):
+-        """Highest event timestamp observed, or None before any frame."""
+-        return self._max_ts
++        """Largest timestamp in the recorded history, if any."""
++        return max(self._history) if self._history else None
+ 
+     @property
+     def watermark(self):
+-        """Current watermark line, or None before any frame."""
+-        if self._max_ts is None:
+-            return None
+-        return self._max_ts - self.watermark_seconds
++        """History maximum minus the grace window, if any history."""
++        peak = self.max_ts
++        return None if peak is None else peak - self.watermark_seconds
+ 
+     def is_late(self, ts):
+-        """Classify one timestamp against the current watermark."""
+-        if self._max_ts is None:
+-            return False
+-        return float(ts) <= self._max_ts - self.watermark_seconds
++        """Strictly older than the watermark line counts as late.
+ 
+-    def observe(self, ts):
+-        """Classify then fold one accepted timestamp into the maximum.
++        A timestamp sitting exactly on the line is inside the grace
++        window by definition, so the comparison is strict.
++        """
++        line = self.watermark
++        return line is not None and float(ts) < line
+ 
+-        Classification happens against the maximum seen before this
+-        frame, so a frame that itself sets a new maximum is never
+-        late, and the returned flag can be counted directly."""
++    def observe(self, ts):
++        """Classify against prior history, then append the timestamp."""
+         late = self.is_late(ts)
+-        value = float(ts)
+-        if self._max_ts is None or value > self._max_ts:
+-            self._max_ts = value
+-        self._observed += 1
++        self._history.append(float(ts))
+         if late:
+-            self._late += 1
++            self._late_total += 1
+         return late
+ 
+     def snapshot(self):
+-        """Counters for metrics export and health reporting."""
++        """History size, derived line and late total for reporting."""
+         return {
+             "watermark_seconds": self.watermark_seconds,
+-            "max_ts": self._max_ts,
++            "max_ts": self.max_ts,
+             "watermark": self.watermark,
+-            "observed": self._observed,
+-            "late": self._late,
++            "observed": len(self._history),
++            "late": self._late_total,
+         }
+ 
+     def reset(self):
+-        """Forget all observations, as after a gateway restart."""
+-        self._max_ts = None
+-        self._observed = 0
+-        self._late = 0
++        """Discard the recorded history entirely."""
++        self._history = []
++        self._late_total = 0

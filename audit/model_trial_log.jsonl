@@ -1,4 +1,0 @@
-{"action": "copy environment into isolated directory", "duration_ms": 1, "result": "ok", "timestamp": "2026-12-28T17:47:34.882784+00:00"}
-{"action": "verify grading material absent from isolated copy", "duration_ms": 0, "result": "absent: tests,solution,checkpoints,audit", "timestamp": "2026-12-28T17:47:34.882839+00:00"}
-{"action": "apply reference repair from outside the isolated copy", "duration_ms": 2, "result": "exit_code=0", "timestamp": "2026-12-28T17:47:34.885010+00:00"}
-{"action": "run offline harness on seeded fixture", "duration_ms": 240, "result": "exit_code=0", "timestamp": "2026-12-28T17:47:35.125449+00:00"}

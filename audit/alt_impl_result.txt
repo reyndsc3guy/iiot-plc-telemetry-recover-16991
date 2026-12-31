@@ -1,50 +1,7 @@
-stage: alt implementation
-patch: alt_impl.patch
-expectation: suite must pass
-patching file environment/app/ingestor.py
-patching file environment/app/checkpoint_repo.py
-patching file environment/app/alarm_engine.py
-patch_exit_code: 0
-test_deterministic_rerun (test_anti_cheat.TestAntiCheat.test_deterministic_rerun) ... ok
-test_no_hardcoded_answer_file_reads (test_anti_cheat.TestAntiCheat.test_no_hardcoded_answer_file_reads) ... ok
-test_no_network_or_process_escape_hatches (test_anti_cheat.TestAntiCheat.test_no_network_or_process_escape_hatches) ... ok
-test_no_references_to_grading_paths (test_anti_cheat.TestAntiCheat.test_no_references_to_grading_paths) ... ok
-test_seed_generation_is_deterministic (test_anti_cheat.TestAntiCheat.test_seed_generation_is_deterministic) ... ok
-test_duplicate_alarm_deduplicated (test_outputs.TestAlarm.test_duplicate_alarm_deduplicated) ... ok
-test_query_bounds_inclusive_and_sorted (test_outputs.TestAlarm.test_query_bounds_inclusive_and_sorted) ... ok
-test_query_exact_edge_single_point (test_outputs.TestAlarm.test_query_exact_edge_single_point) ... ok
-test_query_isolates_plc (test_outputs.TestAlarm.test_query_isolates_plc) ... ok
-test_threshold_equality_raises_alarm (test_outputs.TestAlarm.test_threshold_equality_raises_alarm) ... ok
-test_aggregate_values (test_outputs.TestCheckpoint.test_aggregate_values) ... ok
-test_replay_after_rollback_reinserts (test_outputs.TestCheckpoint.test_replay_after_rollback_reinserts) ... ok
-test_replay_is_idempotent (test_outputs.TestCheckpoint.test_replay_is_idempotent) ... ok
-test_rollback_restores_frames_and_aggregates (test_outputs.TestCheckpoint.test_rollback_restores_frames_and_aggregates) ... ok
-test_rollback_unknown_checkpoint_raises (test_outputs.TestCheckpoint.test_rollback_unknown_checkpoint_raises) ... ok
-test_unknown_plc_aggregate_is_zero (test_outputs.TestCheckpoint.test_unknown_plc_aggregate_is_zero) ... ok
-test_missing_field_code (test_outputs.TestParserBoundaries.test_missing_field_code) ... ok
-test_negative_seq_rejected (test_outputs.TestParserBoundaries.test_negative_seq_rejected) ... ok
-test_register_bounds_inclusive (test_outputs.TestParserBoundaries.test_register_bounds_inclusive) ... ok
-test_value_bounds_inclusive (test_outputs.TestParserBoundaries.test_value_bounds_inclusive) ... ok
-test_all_poison_batch (test_outputs.TestPoison.test_all_poison_batch) ... ok
-test_diagnostic_codes_for_each_fault (test_outputs.TestPoison.test_diagnostic_codes_for_each_fault) ... ok
-test_poison_frame_quarantined_batch_continues (test_outputs.TestPoison.test_poison_frame_quarantined_batch_continues) ... ok
-test_poison_repeat_is_dead_lettered_again_not_duplicate (test_outputs.TestPoison.test_poison_repeat_is_dead_lettered_again_not_duplicate) ... ok
-test_double_replay_zero_duplicates_stored (test_outputs.TestRecoverySeed.test_double_replay_zero_duplicates_stored) ... ok
-test_recovery_under_twenty_seconds (test_outputs.TestRecoverySeed.test_recovery_under_twenty_seconds) ... ok
-test_seed_dead_letter_codes_match_expected (test_outputs.TestRecoverySeed.test_seed_dead_letter_codes_match_expected) ... ok
-test_seed_parity_and_conservation (test_outputs.TestRecoverySeed.test_seed_parity_and_conservation) ... ok
-test_default_watermark_is_five_seconds (test_outputs.TestReorder.test_default_watermark_is_five_seconds) ... ok
-test_duplicate_across_batches_counted (test_outputs.TestReorder.test_duplicate_across_batches_counted) ... ok
-test_duplicate_within_batch_counted_once (test_outputs.TestReorder.test_duplicate_within_batch_counted_once) ... ok
-test_empty_batch (test_outputs.TestReorder.test_empty_batch) ... ok
-test_frame_older_than_watermark_is_late_but_accepted (test_outputs.TestReorder.test_frame_older_than_watermark_is_late_but_accepted) ... ok
-test_multi_plc_ordering_grouped_by_plc_then_seq (test_outputs.TestReorder.test_multi_plc_ordering_grouped_by_plc_then_seq) ... ok
-test_out_of_order_frames_are_reordered_not_dropped (test_outputs.TestReorder.test_out_of_order_frames_are_reordered_not_dropped) ... ok
-test_watermark_edge_frame_is_not_late (test_outputs.TestReorder.test_watermark_edge_frame_is_not_late) ... ok
-
-----------------------------------------------------------------------
-Ran 36 tests in 0.535s
-
-OK
-suite_exit_code: 0
-verdict: ok
+{
+  "exit_code": 0,
+  "mode": "alt",
+  "passed": true,
+  "summary": "OK (skipped=9)",
+  "tests_ran": 140
+}

@@ -1,219 +1,328 @@
 {
   "kill_rate": 1.0,
-  "killed": 30,
-  "mutants": [
+  "mutants_killed": 40,
+  "mutants_total": 40,
+  "results": [
     {
-      "duration_ms": 595,
-      "exit_code": 1,
-      "file": "environment/app/frame_parser.py",
+      "file": "ingestor.py",
+      "id": 1,
       "killed": true,
-      "name": "register_max_lowered"
+      "mutation": "duplicates += 1",
+      "replacement": "duplicates += 0",
+      "test_class": "tests.test_outputs.TestReorder"
     },
     {
-      "duration_ms": 615,
-      "exit_code": 1,
-      "file": "environment/app/frame_parser.py",
+      "file": "ingestor.py",
+      "id": 2,
       "killed": true,
-      "name": "register_min_raised"
+      "mutation": "accepted.sort(key=lambda frame: frame.sort_key())",
+      "replacement": "accepted.sort(key=lambda frame: frame.sort_key(), reverse=True)",
+      "test_class": "tests.test_outputs.TestReorder"
     },
     {
-      "duration_ms": 599,
-      "exit_code": 1,
-      "file": "environment/app/frame_parser.py",
+      "file": "ingestor.py",
+      "id": 3,
       "killed": true,
-      "name": "value_max_lowered"
+      "mutation": "collector.add(raw, exc.code, exc.detail)",
+      "replacement": "pass",
+      "test_class": "tests.test_outputs.TestPoison"
     },
     {
-      "duration_ms": 612,
-      "exit_code": 1,
-      "file": "environment/app/frame_parser.py",
+      "file": "ingestor.py",
+      "id": 4,
       "killed": true,
-      "name": "value_min_raised"
+      "mutation": "if frame.key in self._seen_keys:",
+      "replacement": "if False:",
+      "test_class": "tests.test_outputs.TestReorder"
     },
     {
-      "duration_ms": 563,
-      "exit_code": 1,
-      "file": "environment/app/frame_parser.py",
+      "file": "ingestor.py",
+      "id": 5,
       "killed": true,
-      "name": "crc_mask_narrowed"
+      "mutation": "late_accepted += 1",
+      "replacement": "late_accepted += 0",
+      "test_class": "tests.test_outputs.TestReorder"
     },
     {
-      "duration_ms": 650,
-      "exit_code": 1,
-      "file": "environment/app/frame_parser.py",
+      "file": "ingestor.py",
+      "id": 6,
       "killed": true,
-      "name": "missing_field_code_swapped"
+      "mutation": "self._seen_keys.add(frame.key)",
+      "replacement": "pass",
+      "test_class": "tests.test_outputs.TestReorder"
     },
     {
-      "duration_ms": 639,
-      "exit_code": 1,
-      "file": "environment/app/frame_parser.py",
+      "file": "watermark.py",
+      "id": 7,
       "killed": true,
-      "name": "negative_seq_allowed"
+      "mutation": "return float(ts) < self._max_ts - self.watermark_seconds",
+      "replacement": "return float(ts) <= self._max_ts - self.watermark_seconds",
+      "test_class": "tests.test_outputs.TestReorder"
     },
     {
-      "duration_ms": 610,
-      "exit_code": 1,
-      "file": "environment/app/ingestor.py",
+      "file": "watermark.py",
+      "id": 8,
       "killed": true,
-      "name": "watermark_edge_exclusive"
+      "mutation": "return float(ts) < self._max_ts - self.watermark_seconds",
+      "replacement": "return float(ts) < self._max_ts + self.watermark_seconds",
+      "test_class": "tests.test_outputs.TestReorder"
     },
     {
-      "duration_ms": 611,
-      "exit_code": 1,
-      "file": "environment/app/ingestor.py",
+      "file": "watermark.py",
+      "id": 9,
       "killed": true,
-      "name": "duplicate_count_frozen"
+      "mutation": "if self._max_ts is None or value > self._max_ts:",
+      "replacement": "if self._max_ts is None or value < self._max_ts:",
+      "test_class": "tests.test_outputs.TestReorder"
     },
     {
-      "duration_ms": 626,
-      "exit_code": 1,
-      "file": "environment/app/ingestor.py",
+      "file": "checkpoint_repo.py",
+      "id": 10,
       "killed": true,
-      "name": "dead_letter_code_erased"
+      "mutation": "duplicates += 1",
+      "replacement": "duplicates += 0",
+      "test_class": "tests.test_outputs.TestCheckpoint"
     },
     {
-      "duration_ms": 623,
-      "exit_code": 1,
-      "file": "environment/app/ingestor.py",
+      "file": "checkpoint_repo.py",
+      "id": 11,
       "killed": true,
-      "name": "ingestor_dedupe_disabled"
+      "mutation": "self._book.replace_state(snapshot[\"aggregates\"])",
+      "replacement": "pass",
+      "test_class": "tests.test_outputs.TestCheckpoint"
     },
     {
-      "duration_ms": 630,
-      "exit_code": 1,
-      "file": "environment/app/ingestor.py",
+      "file": "checkpoint_repo.py",
+      "id": 12,
       "killed": true,
-      "name": "reorder_descending"
+      "mutation": "self._book.apply(frame)",
+      "replacement": "pass",
+      "test_class": "tests.test_outputs.TestCheckpoint"
     },
     {
-      "duration_ms": 605,
-      "exit_code": 1,
-      "file": "environment/app/ingestor.py",
+      "file": "checkpoint_repo.py",
+      "id": 13,
       "killed": true,
-      "name": "default_watermark_zero"
+      "mutation": "if frame.key in self._frames_by_key:",
+      "replacement": "if False:",
+      "test_class": "tests.test_outputs.TestCheckpoint"
     },
     {
-      "duration_ms": 650,
-      "exit_code": 1,
-      "file": "environment/app/ingestor.py",
+      "file": "checkpoint_repo.py",
+      "id": 14,
       "killed": true,
-      "name": "late_count_frozen"
+      "mutation": "return len(self._frames_by_key)",
+      "replacement": "return len(self._frames_by_key) + 1",
+      "test_class": "tests.test_outputs.TestCheckpoint"
     },
     {
-      "duration_ms": 617,
-      "exit_code": 1,
-      "file": "environment/app/checkpoint_repo.py",
+      "file": "checkpoint_repo.py",
+      "id": 15,
       "killed": true,
-      "name": "repo_dedupe_disabled"
+      "mutation": "inserted += 1",
+      "replacement": "inserted += 2",
+      "test_class": "tests.test_outputs.TestCheckpoint"
     },
     {
-      "duration_ms": 640,
-      "exit_code": 1,
-      "file": "environment/app/checkpoint_repo.py",
+      "file": "alarm_engine.py",
+      "id": 16,
       "killed": true,
-      "name": "aggregate_count_doubled"
+      "mutation": "if value >= threshold:",
+      "replacement": "if value > threshold:",
+      "test_class": "tests.test_outputs.TestAlarm"
     },
     {
-      "duration_ms": 628,
-      "exit_code": 1,
-      "file": "environment/app/checkpoint_repo.py",
+      "file": "alarm_engine.py",
+      "id": 17,
       "killed": true,
-      "name": "aggregate_sum_subtracted"
+      "mutation": "if identity in self._seen:",
+      "replacement": "if False:",
+      "test_class": "tests.test_outputs.TestAlarm"
     },
     {
-      "duration_ms": 701,
-      "exit_code": 1,
-      "file": "environment/app/checkpoint_repo.py",
+      "file": "alarm_engine.py",
+      "id": 18,
       "killed": true,
-      "name": "max_seq_inverted"
+      "mutation": "low = bisect.bisect_left(keys, (float(start), \"\"))",
+      "replacement": "low = bisect.bisect_right(keys, (float(start), \"\\uffff\"))",
+      "test_class": "tests.test_outputs.TestAlarm"
     },
     {
-      "duration_ms": 629,
-      "exit_code": 1,
-      "file": "environment/app/checkpoint_repo.py",
+      "file": "alarm_engine.py",
+      "id": 19,
       "killed": true,
-      "name": "rollback_aggregates_kept"
+      "mutation": "high = bisect.bisect_right(keys, (float(end), \"\\uffff\"))",
+      "replacement": "high = bisect.bisect_right(keys, (float(end), \"\"))",
+      "test_class": "tests.test_outputs.TestAlarm"
     },
     {
-      "duration_ms": 608,
-      "exit_code": 1,
-      "file": "environment/app/checkpoint_repo.py",
+      "file": "alarm_engine.py",
+      "id": 20,
       "killed": true,
-      "name": "repo_duplicate_count_frozen"
+      "mutation": "rows.sort(key=lambda row: (row[\"ts\"], row[\"code\"]))",
+      "replacement": "rows.sort(key=lambda row: (row[\"ts\"], row[\"code\"]), reverse=True)",
+      "test_class": "tests.test_outputs.TestAlarm"
     },
     {
-      "duration_ms": 601,
-      "exit_code": 1,
-      "file": "environment/app/checkpoint_repo.py",
+      "file": "alarm_engine.py",
+      "id": 21,
       "killed": true,
-      "name": "unknown_plc_count_one"
+      "mutation": "bisect.insort(keys, (float(ts), code))",
+      "replacement": "pass",
+      "test_class": "tests.test_outputs.TestAlarm"
     },
     {
-      "duration_ms": 622,
-      "exit_code": 1,
-      "file": "environment/app/alarm_engine.py",
+      "file": "validation.py",
+      "id": 22,
       "killed": true,
-      "name": "alarm_start_shifted"
+      "mutation": "REGISTER_MAX = 9999",
+      "replacement": "REGISTER_MAX = 9998",
+      "test_class": "tests.test_outputs.TestParserBoundaries"
     },
     {
-      "duration_ms": 607,
-      "exit_code": 1,
-      "file": "environment/app/alarm_engine.py",
+      "file": "validation.py",
+      "id": 23,
       "killed": true,
-      "name": "alarm_end_shifted"
+      "mutation": "VALUE_MAX = 1000.0",
+      "replacement": "VALUE_MAX = 999.0",
+      "test_class": "tests.test_outputs.TestParserBoundaries"
     },
     {
-      "duration_ms": 587,
-      "exit_code": 1,
-      "file": "environment/app/alarm_engine.py",
+      "file": "validation.py",
+      "id": 24,
       "killed": true,
-      "name": "threshold_equality_ignored"
+      "mutation": "VALUE_MIN = -1000.0",
+      "replacement": "VALUE_MIN = -999.0",
+      "test_class": "tests.test_outputs.TestParserBoundaries"
     },
     {
-      "duration_ms": 604,
-      "exit_code": 1,
-      "file": "environment/app/alarm_engine.py",
+      "file": "crc_util.py",
+      "id": 25,
       "killed": true,
-      "name": "alarm_dedupe_disabled"
+      "mutation": "CRC_MASK = 0xFFFF",
+      "replacement": "CRC_MASK = 0xFFFE",
+      "test_class": "tests.test_outputs.TestParserBoundaries"
     },
     {
-      "duration_ms": 604,
-      "exit_code": 1,
-      "file": "environment/app/alarm_engine.py",
+      "file": "crc_util.py",
+      "id": 26,
       "killed": true,
-      "name": "alarm_index_unsorted"
+      "mutation": "VALUE_DECIMALS = 3",
+      "replacement": "VALUE_DECIMALS = 2",
+      "test_class": "tests.test_outputs.TestParserBoundaries"
     },
     {
-      "duration_ms": 614,
-      "exit_code": 1,
-      "file": "environment/app/alarm_engine.py",
+      "file": "validation.py",
+      "id": 27,
       "killed": true,
-      "name": "alarm_plc_isolation_broken"
+      "mutation": "raise FrameError(\"MISSING_FIELD\", \"missing field: %s\" % name)",
+      "replacement": "raise FrameError(\"BAD_VALUE\", \"missing field: %s\" % name)",
+      "test_class": "tests.test_outputs.TestParserBoundaries"
     },
     {
-      "duration_ms": 658,
-      "exit_code": 1,
-      "file": "environment/app/recovery_cli.py",
+      "file": "validation.py",
+      "id": 28,
       "killed": true,
-      "name": "conservation_inverted"
+      "mutation": "\"BAD_REGISTER\",",
+      "replacement": "\"BAD_VALUE\",",
+      "test_class": "tests.test_outputs.TestParserBoundaries"
     },
     {
-      "duration_ms": 613,
-      "exit_code": 1,
-      "file": "environment/app/recovery_cli.py",
+      "file": "validation.py",
+      "id": 29,
       "killed": true,
-      "name": "dead_letter_count_inflated"
+      "mutation": "if not is_integer(seq_no) or seq_no < 0:",
+      "replacement": "if not is_integer(seq_no) or seq_no <= 0:",
+      "test_class": "tests.test_outputs.TestParserBoundaries"
     },
     {
-      "duration_ms": 639,
-      "exit_code": 1,
-      "file": "environment/app/recovery_cli.py",
+      "file": "validation.py",
+      "id": 30,
       "killed": true,
-      "name": "inserted_count_inflated"
+      "mutation": "if not isinstance(plc_id, str) or not plc_id:",
+      "replacement": "if not isinstance(plc_id, str):",
+      "test_class": "tests.test_outputs.TestParserBoundaries"
+    },
+    {
+      "file": "validation.py",
+      "id": 31,
+      "killed": true,
+      "mutation": "return isinstance(raw, int) and not isinstance(raw, bool)",
+      "replacement": "return isinstance(raw, int)",
+      "test_class": "tests.test_outputs.TestParserBoundaries"
+    },
+    {
+      "file": "aggregates.py",
+      "id": 32,
+      "killed": true,
+      "mutation": "agg[\"count\"] += 1",
+      "replacement": "agg[\"count\"] += 2",
+      "test_class": "tests.test_outputs.TestCheckpoint"
+    },
+    {
+      "file": "aggregates.py",
+      "id": 33,
+      "killed": true,
+      "mutation": "agg[\"sum_value\"] += frame.value",
+      "replacement": "agg[\"sum_value\"] -= frame.value",
+      "test_class": "tests.test_outputs.TestCheckpoint"
+    },
+    {
+      "file": "aggregates.py",
+      "id": 34,
+      "killed": true,
+      "mutation": "EMPTY_AGGREGATE = {\"count\": 0, \"sum_value\": 0.0, \"max_seq\": -1}",
+      "replacement": "EMPTY_AGGREGATE = {\"count\": 0, \"sum_value\": 0.0, \"max_seq\": 0}",
+      "test_class": "tests.test_outputs.TestCheckpoint"
+    },
+    {
+      "file": "frame_types.py",
+      "id": 35,
+      "killed": true,
+      "mutation": "return len(self.accepted) + len(self.dead_letter) + self.duplicates",
+      "replacement": "return len(self.accepted) + len(self.dead_letter)",
+      "test_class": "tests.test_outputs.TestReorder"
+    },
+    {
+      "file": "recovery_cli.py",
+      "id": 36,
+      "killed": true,
+      "mutation": "\"duplicates\": result.duplicates + repo_duplicates,",
+      "replacement": "\"duplicates\": result.duplicates,",
+      "test_class": "tests.test_outputs.TestRecoverySeed"
+    },
+    {
+      "file": "recovery_cli.py",
+      "id": 37,
+      "killed": true,
+      "mutation": "\"inserted\": inserted,",
+      "replacement": "\"inserted\": 0,",
+      "test_class": "tests.test_outputs.TestRecoverySeed"
+    },
+    {
+      "file": "recovery_cli.py",
+      "id": 38,
+      "killed": true,
+      "mutation": "\"accepted\": len(result.accepted),",
+      "replacement": "\"accepted\": len(result.accepted) - 1,",
+      "test_class": "tests.test_outputs.TestRecoverySeed"
+    },
+    {
+      "file": "pipeline.py",
+      "id": 39,
+      "killed": true,
+      "mutation": "\"total_stored\": self.repo.total_count(),",
+      "replacement": "\"total_stored\": self.repo.total_count() + 1,",
+      "test_class": "tests.test_platform.TestPipeline"
+    },
+    {
+      "file": "pipeline.py",
+      "id": 40,
+      "killed": true,
+      "mutation": "\"count\": len(rows)}",
+      "replacement": "\"count\": len(rows) + 1}",
+      "test_class": "tests.test_platform.TestPipeline"
     }
   ],
-  "survived": [],
-  "total_duration_ms": 18638,
-  "total_mutants": 30
+  "survivors": []
 }

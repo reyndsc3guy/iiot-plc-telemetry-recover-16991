@@ -1,0 +1,139 @@
+services:
+  db:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_USER: "telemetry"
+      POSTGRES_PASSWORD: "telemetry"
+      POSTGRES_DB: "telemetry"
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U telemetry -d telemetry"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    networks:
+      - telemetry_net
+
+  cache:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 3s
+    networks:
+      - telemetry_net
+
+  api:
+    build: .
+    image: iiot-plc-telemetry-recover-16991:3.0.0
+    working_dir: /app
+    environment:
+      PYTHONPATH: "/app/src"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      PGHOST: "db"
+      PGPORT: "5432"
+      PGUSER: "telemetry"
+      PGPASSWORD: "telemetry"
+      PGDATABASE: "telemetry"
+      REDIS_HOST: "cache"
+      REDIS_PORT: "6379"
+      API_HOST: "0.0.0.0"
+      API_PORT: "8080"
+    volumes:
+      - ./src:/app/src:ro
+    command: ["python3", "-B", "-m", "cli", "serve"]
+    expose:
+      - "8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).read()"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 5s
+    networks:
+      - telemetry_net
+
+  solve:
+    build: .
+    image: iiot-plc-telemetry-recover-16991:3.0.0
+    working_dir: /app
+    environment:
+      PYTHONPATH: "/app/src"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      PGHOST: "db"
+      PGPORT: "5432"
+      PGUSER: "telemetry"
+      PGPASSWORD: "telemetry"
+      PGDATABASE: "telemetry"
+      REDIS_HOST: "cache"
+      REDIS_PORT: "6379"
+      API_BASE_URL: "http://api:8080"
+    volumes:
+      - ./src:/app/src
+    command: ["sleep", "infinity"]
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks:
+      - telemetry_net
+
+  verify:
+    build: .
+    image: iiot-plc-telemetry-recover-16991:3.0.0
+    working_dir: /app
+    environment:
+      PYTHONPATH: "/app/src"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      PGHOST: "db"
+      PGPORT: "5432"
+      PGUSER: "telemetry"
+      PGPASSWORD: "telemetry"
+      PGDATABASE: "telemetry"
+      REDIS_HOST: "cache"
+      REDIS_PORT: "6379"
+      API_BASE_URL: "http://api:8080"
+      REQUIRE_LIVE_INFRA: "1"
+    volumes:
+      - ./src:/app/src:ro
+      - ./tests:/verify_tests:ro
+      - ./fixtures:/app/fixtures:ro
+      - ./db/init:/app/db/init:ro
+    command: ["python3", "-B", "-m", "unittest", "discover", "-s", "/verify_tests", "-v"]
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    networks:
+      - telemetry_net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  telemetry_net:
+    driver: bridge
+    internal: true

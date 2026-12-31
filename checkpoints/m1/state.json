@@ -1,1 +1,12 @@
-{"artifacts":["environment/app","environment/fixtures/seed_data.py","environment/db/schema.sql"],"milestone":"M1","status":"complete","verify_command":"python3 -m unittest discover -s tests -v (must fail on baseline)"}
+{
+  "milestone": "M1",
+  "title": "Frame contract and seeded fixture baseline",
+  "status": "complete",
+  "checkpoint": "checkpoints/m1",
+  "artifacts": [
+    "src",
+    "fixtures/seed_data.py",
+    "db/init/001_schema.sql"
+  ],
+  "verify_command": "sh checkpoints/m1/verify.sh"
+}

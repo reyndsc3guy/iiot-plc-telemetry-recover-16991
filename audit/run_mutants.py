@@ -1,152 +1,173 @@
-"""Semantic mutation testing against the repaired code.
+#!/usr/bin/env python3
+"""Mutation testing against the reference implementation.
 
-Each mutant is one small meaning-changing edit applied to a fresh
-temporary copy with the reference repair in place. A mutant is killed
-when the behavior suite fails. The report records every mutant with
-its file, kill status and measured duration.
-"""
+The script copies src, tests and fixtures into a temporary tree,
+applies solution/reference.patch, then introduces one small semantic
+mutation at a time and runs the test classes that guard that
+behavior. A mutant is killed when the suite exits nonzero. The
+repository tree itself is never modified. Use --out to write the
+JSON report to a chosen path; by default it only prints."""
 
+import argparse
 import json
 import os
+import pathlib
 import shutil
 import subprocess
 import sys
 import tempfile
-import time
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP = "environment/app/"
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+REORDER = "tests.test_outputs.TestReorder"
+POISON = "tests.test_outputs.TestPoison"
+PARSER = "tests.test_outputs.TestParserBoundaries"
+CHECKPOINT = "tests.test_outputs.TestCheckpoint"
+ALARM = "tests.test_outputs.TestAlarm"
+RECOVERY = "tests.test_outputs.TestRecoverySeed"
+PIPELINE = "tests.test_platform.TestPipeline"
 
 MUTANTS = [
-    ("register_max_lowered", APP + "frame_parser.py",
-     "REGISTER_MAX = 9999", "REGISTER_MAX = 9998"),
-    ("register_min_raised", APP + "frame_parser.py",
-     "REGISTER_MIN = 0", "REGISTER_MIN = 1"),
-    ("value_max_lowered", APP + "frame_parser.py",
-     "VALUE_MAX = 1000.0", "VALUE_MAX = 999.0"),
-    ("value_min_raised", APP + "frame_parser.py",
-     "VALUE_MIN = -1000.0", "VALUE_MIN = -999.0"),
-    ("crc_mask_narrowed", APP + "frame_parser.py",
-     "& 0xFFFF", "& 0xFFFE"),
-    ("missing_field_code_swapped", APP + "frame_parser.py",
-     'raise FrameError("MISSING_FIELD", "missing field: %s" % field)',
-     'raise FrameError("BAD_VALUE", "missing field: %s" % field)'),
-    ("negative_seq_allowed", APP + "frame_parser.py",
-     "or seq_no < 0", "or seq_no < -1"),
-    ("watermark_edge_exclusive", APP + "ingestor.py",
-     "frame.ts < batch_max_ts - self.watermark_seconds",
-     "frame.ts <= batch_max_ts - self.watermark_seconds"),
-    ("duplicate_count_frozen", APP + "ingestor.py",
-     "duplicates += 1", "duplicates += 0"),
-    ("dead_letter_code_erased", APP + "ingestor.py",
-     '"code": exc.code', '"code": "UNKNOWN"'),
-    ("ingestor_dedupe_disabled", APP + "ingestor.py",
-     "if key in self._seen:", "if False:"),
-    ("reorder_descending", APP + "ingestor.py",
-     "heapq.heappush(heap, (frame.plc_id, frame.seq_no, counter, frame))",
-     "heapq.heappush(heap, (frame.plc_id, -frame.seq_no, counter, frame))"),
-    ("default_watermark_zero", APP + "ingestor.py",
-     "def __init__(self, watermark_seconds=5.0):",
-     "def __init__(self, watermark_seconds=0.0):"),
-    ("late_count_frozen", APP + "ingestor.py",
-     "late_accepted += 1", "late_accepted += 0"),
-    ("repo_dedupe_disabled", APP + "checkpoint_repo.py",
-     "if key in self._frames:", "if False:"),
-    ("aggregate_count_doubled", APP + "checkpoint_repo.py",
-     'agg["count"] += 1', 'agg["count"] += 2'),
-    ("aggregate_sum_subtracted", APP + "checkpoint_repo.py",
-     'agg["sum_value"] += frame.value', 'agg["sum_value"] -= frame.value'),
-    ("max_seq_inverted", APP + "checkpoint_repo.py",
-     'if frame.seq_no > agg["max_seq"]:', 'if frame.seq_no < agg["max_seq"]:'),
-    ("rollback_aggregates_kept", APP + "checkpoint_repo.py",
-     "self._agg = {plc: dict(values) for plc, values in agg.items()}",
-     "pass"),
-    ("repo_duplicate_count_frozen", APP + "checkpoint_repo.py",
-     "duplicates += 1", "duplicates += 0"),
-    ("unknown_plc_count_one", APP + "checkpoint_repo.py",
-     'return {"count": 0, "sum_value": 0.0, "max_seq": -1}',
-     'return {"count": 1, "sum_value": 0.0, "max_seq": -1}'),
-    ("alarm_start_shifted", APP + "alarm_engine.py",
-     "bisect.bisect_left(entries, (float(start),))",
-     "bisect.bisect_left(entries, (float(start) + 1,))"),
-    ("alarm_end_shifted", APP + "alarm_engine.py",
-     "bisect.bisect_right(entries, (float(end), chr(0x10FFFF)))",
-     "bisect.bisect_right(entries, (float(end) - 1, chr(0x10FFFF)))"),
-    ("threshold_equality_ignored", APP + "alarm_engine.py",
-     "if value >= threshold:", "if value > threshold:"),
-    ("alarm_dedupe_disabled", APP + "alarm_engine.py",
-     "if key in self._keys:", "if False:"),
-    ("alarm_index_unsorted", APP + "alarm_engine.py",
-     "bisect.insort(entries, (float(ts), code, severity))",
-     "entries.append((float(ts), code, severity))"),
-    ("alarm_plc_isolation_broken", APP + "alarm_engine.py",
-     "entries = self._by_plc.get(plc_id, [])",
-     'entries = self._by_plc.get(plc_id + "x", [])'),
-    ("conservation_inverted", APP + "recovery_cli.py",
-     "== len(frames)", "!= len(frames)"),
-    ("dead_letter_count_inflated", APP + "recovery_cli.py",
-     '"dead_lettered": len(result.dead_letter),',
-     '"dead_lettered": len(result.dead_letter) + 1,'),
-    ("inserted_count_inflated", APP + "recovery_cli.py",
-     '"inserted": inserted,', '"inserted": inserted + 1,'),
+    ("ingestor.py", "duplicates += 1", "duplicates += 0", REORDER),
+    ("ingestor.py", "accepted.sort(key=lambda frame: frame.sort_key())",
+     "accepted.sort(key=lambda frame: frame.sort_key(), reverse=True)", REORDER),
+    ("ingestor.py", "collector.add(raw, exc.code, exc.detail)", "pass", POISON),
+    ("ingestor.py", "if frame.key in self._seen_keys:", "if False:", REORDER),
+    ("ingestor.py", "late_accepted += 1", "late_accepted += 0", REORDER),
+    ("ingestor.py", "self._seen_keys.add(frame.key)", "pass", REORDER),
+    ("watermark.py",
+     "return float(ts) < self._max_ts - self.watermark_seconds",
+     "return float(ts) <= self._max_ts - self.watermark_seconds", REORDER),
+    ("watermark.py",
+     "return float(ts) < self._max_ts - self.watermark_seconds",
+     "return float(ts) < self._max_ts + self.watermark_seconds", REORDER),
+    ("watermark.py", "if self._max_ts is None or value > self._max_ts:",
+     "if self._max_ts is None or value < self._max_ts:", REORDER),
+    ("checkpoint_repo.py", "duplicates += 1", "duplicates += 0", CHECKPOINT),
+    ("checkpoint_repo.py",
+     "self._book.replace_state(snapshot[\"aggregates\"])", "pass", CHECKPOINT),
+    ("checkpoint_repo.py", "self._book.apply(frame)", "pass", CHECKPOINT),
+    ("checkpoint_repo.py", "if frame.key in self._frames_by_key:",
+     "if False:", CHECKPOINT),
+    ("checkpoint_repo.py", "return len(self._frames_by_key)",
+     "return len(self._frames_by_key) + 1", CHECKPOINT),
+    ("checkpoint_repo.py", "inserted += 1", "inserted += 2", CHECKPOINT),
+    ("alarm_engine.py", "if value >= threshold:", "if value > threshold:",
+     ALARM),
+    ("alarm_engine.py", "if identity in self._seen:", "if False:", ALARM),
+    ("alarm_engine.py", "low = bisect.bisect_left(keys, (float(start), \"\"))",
+     "low = bisect.bisect_right(keys, (float(start), \"\\uffff\"))", ALARM),
+    ("alarm_engine.py", "high = bisect.bisect_right(keys, (float(end), \"\\uffff\"))",
+     "high = bisect.bisect_right(keys, (float(end), \"\"))", ALARM),
+    ("alarm_engine.py",
+     "rows.sort(key=lambda row: (row[\"ts\"], row[\"code\"]))",
+     "rows.sort(key=lambda row: (row[\"ts\"], row[\"code\"]), reverse=True)",
+     ALARM),
+    ("alarm_engine.py", "bisect.insort(keys, (float(ts), code))", "pass",
+     ALARM),
+    ("validation.py", "REGISTER_MAX = 9999", "REGISTER_MAX = 9998", PARSER),
+    ("validation.py", "VALUE_MAX = 1000.0", "VALUE_MAX = 999.0", PARSER),
+    ("validation.py", "VALUE_MIN = -1000.0", "VALUE_MIN = -999.0", PARSER),
+    ("crc_util.py", "CRC_MASK = 0xFFFF", "CRC_MASK = 0xFFFE", PARSER),
+    ("crc_util.py", "VALUE_DECIMALS = 3", "VALUE_DECIMALS = 2", PARSER),
+    ("validation.py",
+     "raise FrameError(\"MISSING_FIELD\", \"missing field: %s\" % name)",
+     "raise FrameError(\"BAD_VALUE\", \"missing field: %s\" % name)", PARSER),
+    ("validation.py", "\"BAD_REGISTER\",", "\"BAD_VALUE\",", PARSER),
+    ("validation.py", "if not is_integer(seq_no) or seq_no < 0:",
+     "if not is_integer(seq_no) or seq_no <= 0:", PARSER),
+    ("validation.py", "if not isinstance(plc_id, str) or not plc_id:",
+     "if not isinstance(plc_id, str):", PARSER),
+    ("validation.py",
+     "return isinstance(raw, int) and not isinstance(raw, bool)",
+     "return isinstance(raw, int)", PARSER),
+    ("aggregates.py", "agg[\"count\"] += 1", "agg[\"count\"] += 2", CHECKPOINT),
+    ("aggregates.py", "agg[\"sum_value\"] += frame.value",
+     "agg[\"sum_value\"] -= frame.value", CHECKPOINT),
+    ("aggregates.py", "EMPTY_AGGREGATE = {\"count\": 0, \"sum_value\": 0.0, \"max_seq\": -1}",
+     "EMPTY_AGGREGATE = {\"count\": 0, \"sum_value\": 0.0, \"max_seq\": 0}",
+     CHECKPOINT),
+    ("frame_types.py",
+     "return len(self.accepted) + len(self.dead_letter) + self.duplicates",
+     "return len(self.accepted) + len(self.dead_letter)", REORDER),
+    ("recovery_cli.py",
+     "\"duplicates\": result.duplicates + repo_duplicates,",
+     "\"duplicates\": result.duplicates,", RECOVERY),
+    ("recovery_cli.py", "\"inserted\": inserted,", "\"inserted\": 0,", RECOVERY),
+    ("recovery_cli.py", "\"accepted\": len(result.accepted),",
+     "\"accepted\": len(result.accepted) - 1,", RECOVERY),
+    ("pipeline.py", "\"total_stored\": self.repo.total_count(),",
+     "\"total_stored\": self.repo.total_count() + 1,", PIPELINE),
+    ("pipeline.py", "\"count\": len(rows)}", "\"count\": len(rows) + 1}",
+     PIPELINE),
 ]
 
 
-def run_mutant(name, rel_path, old, new):
-    started = time.perf_counter()
-    with tempfile.TemporaryDirectory() as tmp:
-        for part in ("environment", "tests", "solution"):
-            shutil.copytree(os.path.join(REPO, part), os.path.join(tmp, part))
-        with open(os.path.join(tmp, "solution", "reference.patch"), "rb") as handle:
-            patch = subprocess.run(
-                ["patch", "-p1"], cwd=tmp, stdin=handle,
-                capture_output=True, text=True,
-            )
+def run_mutants(root):
+    work = pathlib.Path(tempfile.mkdtemp(prefix="mutants16991-"))
+    try:
+        for name in ("src", "tests", "fixtures"):
+            shutil.copytree(root / name, work / name)
+        patch = subprocess.run(
+            ["patch", "-p1", "-s", "-i",
+             str(root / "solution" / "reference.patch")],
+            cwd=str(work), capture_output=True, text=True, timeout=60)
         if patch.returncode != 0:
-            raise RuntimeError("reference patch failed for mutant " + name)
-        target = os.path.join(tmp, rel_path)
-        with open(target, "r", encoding="utf-8") as handle:
-            source = handle.read()
-        if source.count(old) != 1:
-            raise RuntimeError("mutant anchor not unique: " + name)
-        with open(target, "w", encoding="utf-8") as handle:
-            handle.write(source.replace(old, new))
-        proc = subprocess.run(
-            [sys.executable, "-m", "unittest", "discover", "-s", "tests",
-             "-p", "test_outputs.py"],
-            cwd=tmp, capture_output=True, text=True, timeout=180,
-        )
+            raise RuntimeError("reference patch failed: %s" % patch.stdout)
+        env = dict(os.environ)
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env["PYTHONPATH"] = os.pathsep.join(
+            [str(work / "src"), str(work / "fixtures"), str(work)])
+        for key in ("PGHOST", "REDIS_HOST", "REQUIRE_LIVE_INFRA"):
+            env.pop(key, None)
+        results = []
+        for index, (filename, old, new, test_class) in enumerate(MUTANTS, 1):
+            path = work / "src" / filename
+            original = path.read_text(encoding="utf-8")
+            if old not in original:
+                results.append({"id": index, "file": filename,
+                                "mutation": old, "killed": False,
+                                "error": "pattern not found"})
+                continue
+            path.write_text(original.replace(old, new, 1), encoding="utf-8")
+            try:
+                run = subprocess.run(
+                    [sys.executable, "-B", "-m", "unittest", test_class],
+                    cwd=str(work), env=env, capture_output=True, text=True,
+                    timeout=180)
+                killed = run.returncode != 0
+            finally:
+                path.write_text(original, encoding="utf-8")
+            results.append({"id": index, "file": filename, "mutation": old,
+                            "replacement": new, "test_class": test_class,
+                            "killed": killed})
+            print("mutant %d/%d %s killed=%s"
+                  % (index, len(MUTANTS), filename, killed), flush=True)
+        killed_total = sum(1 for item in results if item["killed"])
         return {
-            "name": name,
-            "file": rel_path,
-            "killed": proc.returncode != 0,
-            "exit_code": proc.returncode,
-            "duration_ms": int((time.perf_counter() - started) * 1000),
+            "mutants_total": len(results),
+            "mutants_killed": killed_total,
+            "kill_rate": round(killed_total / len(results), 4) if results else 0,
+            "survivors": [item for item in results if not item["killed"]],
+            "results": results,
         }
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
-def main():
-    started = time.perf_counter()
-    results = [run_mutant(*mutant) for mutant in MUTANTS]
-    killed = sum(1 for result in results if result["killed"])
-    report = {
-        "total_mutants": len(results),
-        "killed": killed,
-        "survived": [r["name"] for r in results if not r["killed"]],
-        "kill_rate": round(killed / len(results), 4) if results else 0.0,
-        "total_duration_ms": int((time.perf_counter() - started) * 1000),
-        "mutants": results,
-    }
-    with open(os.path.join(REPO, "audit", "mutation_report.json"), "w",
-              encoding="utf-8") as handle:
-        json.dump(report, handle, indent=2, sort_keys=True)
-        handle.write("\n")
-    print(
-        "mutants: %d/%d killed, kill_rate=%.4f, total_duration_ms=%d"
-        % (killed, len(results), report["kill_rate"], report["total_duration_ms"])
-    )
-    return 0 if report["kill_rate"] >= 0.85 else 1
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--root", default=str(ROOT))
+    args = parser.parse_args(argv)
+    report = run_mutants(pathlib.Path(args.root).resolve())
+    text = json.dumps(report, indent=2, sort_keys=True)
+    if args.out:
+        pathlib.Path(args.out).write_text(text + "\n", encoding="utf-8")
+    print(json.dumps({key: report[key] for key in
+                      ("mutants_total", "mutants_killed", "kill_rate")},
+                     sort_keys=True))
+    return 0 if report["kill_rate"] >= 0.95 else 1
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())

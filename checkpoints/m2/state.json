@@ -1,1 +1,12 @@
-{"artifacts":["environment/app/ingestor.py","environment/app/frame_parser.py"],"milestone":"M2","status":"complete","verify_command":"python3 -m unittest discover -s tests -p test_outputs.py -k TestReorder"}
+{
+  "milestone": "M2",
+  "title": "Reorder, watermark and poison isolation",
+  "status": "complete",
+  "checkpoint": "checkpoints/m2",
+  "artifacts": [
+    "src",
+    "fixtures/seed_data.py",
+    "db/init/001_schema.sql"
+  ],
+  "verify_command": "sh checkpoints/m2/verify.sh"
+}

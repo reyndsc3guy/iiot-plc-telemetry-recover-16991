@@ -1,1 +1,73 @@
-{"nodes":[{"checkpoint":"checkpoints/m1","depends_on":[],"exit_criteria":"Behavior suite fails on the unmodified baseline and the harness aborts on a poison frame.","id":"M1","title":"Faulty baseline and seeded fixture reproduce all four faults"},{"checkpoint":"checkpoints/m2","depends_on":["M1"],"exit_criteria":"Reorder and poison test classes pass, dead letter codes exact.","id":"M2","title":"Watermark reorder and poison isolation restore conservation"},{"checkpoint":"checkpoints/m3","depends_on":["M2"],"exit_criteria":"Checkpoint test class passes, replay inserts zero duplicates.","id":"M3","title":"Idempotent checkpoint upsert and rollback safety"},{"checkpoint":"checkpoints/m4","depends_on":["M2","M3"],"exit_criteria":"Alarm and seeded recovery classes pass, audit/verify_all.sh exits zero.","id":"M4","title":"Indexed alarm history, recovery parity and audit evidence"}]}
+{
+  "nodes": [
+    "M1",
+    "M2",
+    "M3",
+    "M4"
+  ],
+  "edges": [
+    [
+      "M1",
+      "M2"
+    ],
+    [
+      "M1",
+      "M3"
+    ],
+    [
+      "M2",
+      "M4"
+    ],
+    [
+      "M3",
+      "M4"
+    ]
+  ],
+  "titles": {
+    "M1": "Faulty baseline, seeded fixture and frame contract reproduce the faults",
+    "M2": "Reorder, watermark and poison isolation restore conservation",
+    "M3": "Idempotent checkpoint upsert, aggregates and rollback safety",
+    "M4": "Alarm boundaries, seeded recovery parity and live infrastructure"
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "title": "Faulty baseline, seeded fixture and frame contract reproduce the faults",
+      "checkpoint": "checkpoints/m1",
+      "checkpoint_dir": "checkpoints/m1",
+      "depends_on": [],
+      "exit_criteria": "Parser boundary tests pass on the reference implementation and the seeded fixture generates 8000 frames."
+    },
+    {
+      "id": "M2",
+      "title": "Reorder, watermark and poison isolation restore conservation",
+      "checkpoint": "checkpoints/m2",
+      "checkpoint_dir": "checkpoints/m2",
+      "depends_on": [
+        "M1"
+      ],
+      "exit_criteria": "Reorder and poison test classes pass with exact dead letter codes and watermark edges."
+    },
+    {
+      "id": "M3",
+      "title": "Idempotent checkpoint upsert, aggregates and rollback safety",
+      "checkpoint": "checkpoints/m3",
+      "checkpoint_dir": "checkpoints/m3",
+      "depends_on": [
+        "M2"
+      ],
+      "exit_criteria": "Checkpoint test class passes, replay inserts zero and rollback restores frames with aggregates."
+    },
+    {
+      "id": "M4",
+      "title": "Alarm boundaries, seeded recovery parity and live infrastructure",
+      "checkpoint": "checkpoints/m4",
+      "checkpoint_dir": "checkpoints/m4",
+      "depends_on": [
+        "M2",
+        "M3"
+      ],
+      "exit_criteria": "Alarm and seeded recovery classes pass and the compose verify service is defined for live checks."
+    }
+  ]
+}

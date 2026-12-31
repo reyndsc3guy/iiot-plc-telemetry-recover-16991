@@ -1,0 +1,42 @@
+{
+  "controls_caught": 6,
+  "controls_total": 6,
+  "results": [
+    {
+      "caught": true,
+      "control": "drop_out_of_order",
+      "file": "ingestor.py",
+      "test_class": "tests.test_outputs.TestReorder"
+    },
+    {
+      "caught": true,
+      "control": "poison_aborts_batch",
+      "file": "ingestor.py",
+      "test_class": "tests.test_outputs.TestPoison"
+    },
+    {
+      "caught": true,
+      "control": "replay_duplicates",
+      "file": "checkpoint_repo.py",
+      "test_class": "tests.test_outputs.TestCheckpoint"
+    },
+    {
+      "caught": true,
+      "control": "alarm_edges_excluded",
+      "file": "alarm_engine.py",
+      "test_class": "tests.test_outputs.TestAlarm"
+    },
+    {
+      "caught": true,
+      "control": "duplicates_accepted",
+      "file": "ingestor.py",
+      "test_class": "tests.test_outputs.TestReorder"
+    },
+    {
+      "caught": true,
+      "control": "threshold_equality_safe",
+      "file": "alarm_engine.py",
+      "test_class": "tests.test_outputs.TestAlarm"
+    }
+  ]
+}

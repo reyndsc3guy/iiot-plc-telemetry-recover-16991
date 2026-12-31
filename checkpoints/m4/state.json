@@ -1,1 +1,12 @@
-{"artifacts":["environment/app/alarm_engine.py","audit/verify_all.sh","audit/mutation_report.json"],"milestone":"M4","status":"complete","verify_command":"bash audit/verify_all.sh"}
+{
+  "milestone": "M4",
+  "title": "Alarm boundaries and seeded recovery parity",
+  "status": "complete",
+  "checkpoint": "checkpoints/m4",
+  "artifacts": [
+    "src",
+    "fixtures/seed_data.py",
+    "db/init/001_schema.sql"
+  ],
+  "verify_command": "sh checkpoints/m4/verify.sh"
+}

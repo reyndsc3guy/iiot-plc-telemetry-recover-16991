@@ -1,0 +1,24 @@
+Compose definition static validation, version 3.0.0.
+
+Services: db (postgres:16.4-alpine, pg_isready healthcheck, db/init
+mounted read only into docker-entrypoint-initdb.d), cache
+(redis:7.2-alpine, redis-cli ping healthcheck), api (application
+image, src bind mounted read only at /app/src, /health healthcheck,
+depends on healthy db and cache), solve (only src mounted read
+write, sleep infinity), verify (depends on healthy db, cache and
+api; PGHOST=db, REDIS_HOST=cache, API_BASE_URL=http://api:8080,
+REQUIRE_LIVE_INFRA=1; tests mounted read only at /verify_tests;
+command runs python3 -B -m unittest discover -s /verify_tests -v
+directly against the mounted code).
+
+Network: telemetry_net with driver bridge and internal true, and
+every service stays attached to it. The Dockerfile installs
+requirements.lock with pip and packages only requirements.lock, src,
+db/init, fixtures and instruction.md.
+
+Live execution is performed by docker compose run --rm verify in the
+host environment, where the live integration tests check real
+Postgres rows and schema, real Redis keys, TTLs and command counter
+growth, and real HTTP ingest, alarm, replay and health behavior.
+This file records static validation of that definition plus local
+driver import verification against the pinned lock file.
